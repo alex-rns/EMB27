@@ -92,7 +92,8 @@ Move the user's code as it is. Don't fix bugs in it: spotting them is the user's
    to the assignment in the homework README come with the homework branch.
 4. **Register:**
    - `EMB27.code-workspace`: replace the source project's entry with the homework folder, so one PlatformIO project
-     stays open (without one the PlatformIO buttons disappear). Add no other steps;
+     stays open (without one the PlatformIO buttons disappear), and keep it the first folder (root `CLAUDE.md`,
+     Tooling). Add no other steps;
    - `module-N/README.md`: the lesson row → `[<short name>](N.M-<topic>/) — homework`, plus ` + P practice` /
      ` + L lecture` when the lesson has those steps;
    - `module-N/CLAUDE.md`: lessons table → folder + `✅ saved, PR open`; "Pins used so far";
