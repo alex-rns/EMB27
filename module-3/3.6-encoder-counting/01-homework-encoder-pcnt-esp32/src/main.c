@@ -5,6 +5,7 @@
 
 #define ENC_A_GPIO 4   // KY-040 CLK
 #define ENC_B_GPIO 5   // KY-040 DT
+#define COUNTS_PER_CLICK 4   // X4: one click is one full A/B cycle, 4 edges
 
 void app_main(void)
 {
@@ -55,9 +56,14 @@ void app_main(void)
     ESP_ERROR_CHECK(pcnt_unit_start(unit));
 
     int count = 0;
+    int last_clicks = 0;
     while (1) {
         ESP_ERROR_CHECK(pcnt_unit_get_count(unit, &count));
-        printf("count %d\n", count);
+        int clicks = count / COUNTS_PER_CLICK;   // a part-way click (1..3 counts) is dropped
+        if (clicks != last_clicks) {
+            printf("clicks %d, %s\n", clicks, clicks > last_clicks ? "clockwise" : "counterclockwise");
+            last_clicks = clicks;
+        }
         vTaskDelay(pdMS_TO_TICKS(200));
     }
 }
