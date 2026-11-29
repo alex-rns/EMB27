@@ -16,6 +16,13 @@ void app_main(void)
     pcnt_unit_handle_t unit = NULL;
     ESP_ERROR_CHECK(pcnt_new_unit(&unit_config, &unit));   // a new unit is stopped, at 0
 
+    // Ignore pulses shorter than 10 us (contact bounce); real edges come 2 ms or more apart.
+    // The hardware allows at most 1023 APB cycles, about 12.8 us
+    pcnt_glitch_filter_config_t filter_config = {
+        .max_glitch_ns = 10000,
+    };
+    ESP_ERROR_CHECK(pcnt_unit_set_glitch_filter(unit, &filter_config));
+
     // Channel A: counts on both edges of A, B's level picks the direction
     pcnt_chan_config_t chan_a_config = {
         .edge_gpio_num = ENC_A_GPIO,
