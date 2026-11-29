@@ -30,6 +30,20 @@ void app_main(void)
     ESP_ERROR_CHECK(pcnt_channel_set_level_action(chan_a, PCNT_CHANNEL_LEVEL_ACTION_KEEP,
                                                   PCNT_CHANNEL_LEVEL_ACTION_INVERSE));
 
+    // Channel B: the roles swapped (B's edges, A's level), so all 4 edges count (X4)
+    pcnt_chan_config_t chan_b_config = {
+        .edge_gpio_num = ENC_B_GPIO,
+        .level_gpio_num = ENC_A_GPIO,
+    };
+    pcnt_channel_handle_t chan_b = NULL;
+    ESP_ERROR_CHECK(pcnt_new_channel(unit, &chan_b_config, &chan_b));
+    // While A is high: B rising +1, B falling -1
+    ESP_ERROR_CHECK(pcnt_channel_set_edge_action(chan_b, PCNT_CHANNEL_EDGE_ACTION_INCREASE,
+                                                 PCNT_CHANNEL_EDGE_ACTION_DECREASE));
+    // A high: keep that, A low: the opposite
+    ESP_ERROR_CHECK(pcnt_channel_set_level_action(chan_b, PCNT_CHANNEL_LEVEL_ACTION_KEEP,
+                                                  PCNT_CHANNEL_LEVEL_ACTION_INVERSE));
+
     ESP_ERROR_CHECK(pcnt_unit_enable(unit));
     ESP_ERROR_CHECK(pcnt_unit_start(unit));
 
