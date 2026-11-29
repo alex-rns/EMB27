@@ -56,6 +56,10 @@ multiple of 4 (2 in X2), whatever the turning was. The count was printed every 2
 | click number | 3 clicks clockwise (with the sign still flipped) | clicks 14, 13, 12 | the count rises clockwise, so the click number is the count / 4 without a minus |
 | click number, final | slowly clockwise, then back; fast turns | clicks 1, 2, ... 7 clockwise; 6, 5, 3, 0, -1, -6, -7 counterclockwise; 0, 7, 23 clockwise | positive clockwise; a fast turn jumps several clicks per printed line |
 
+The serial monitor with the final code:
+
+![The serial monitor with the final code](serial-monitor.png)
+
 With the filter no count at rest was off by 2 in this run. Whether a fast turn can still lose whole clicks was not
 checked: that needs a mark on the knob and a return to it, comparing the count before and after.
 
