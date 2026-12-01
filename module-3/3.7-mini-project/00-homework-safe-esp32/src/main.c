@@ -4,11 +4,18 @@
 #include "button.h"
 #include "encoder.h"
 #include "safe.h"
+#include "servo.h"
+
+// The servo is the safe's lock
+#define LOCK_CLOSED_DEG 0.0f   // the bolt is out
+#define LOCK_OPEN_DEG 90.0f    // a quarter turn pulls it back
 
 void app_main(void)
 {
     encoder_init();
     button_init();
+    servo_init();
+    servo_set_angle(LOCK_CLOSED_DEG);
     safe_start();
 
     int last_clicks = 0;
@@ -25,6 +32,9 @@ void app_main(void)
         }
         if (button_pressed()) {
             safe_reset();
+        }
+        if (safe_is_open()) {
+            servo_set_angle(LOCK_OPEN_DEG);   // every loop while open: the same angle again changes nothing
         }
         // Read often: a click and a click back between two reads cancel out, and the direction change is lost
         vTaskDelay(pdMS_TO_TICKS(20));

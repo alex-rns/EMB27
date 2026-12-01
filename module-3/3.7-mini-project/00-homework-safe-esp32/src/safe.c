@@ -13,7 +13,15 @@ static int s_dir = 0;            // the direction of the digit being entered; 0 
 static int s_code[CODE_LEN];     // the digits entered so far
 static int s_len = 0;            // how many digits are started; the last one still changes
 static int s_attempts = 0;       // attempts used
-static bool s_locked = false;    // all attempts used: clicks and the button are ignored until a restart
+
+// What the safe is doing: one of three, never two at once
+typedef enum {
+    SAFE_ENTERING,   // takes clicks and the button
+    SAFE_OPEN,       // the right code was entered: stays open until a restart
+    SAFE_LOCKED,     // all attempts used: ignores clicks and the button until a restart
+} safe_state_t;
+
+static safe_state_t s_state = SAFE_ENTERING;
 
 void safe_start(void)
 {
@@ -30,7 +38,7 @@ static void use_attempt(const char *result)
     printf("  %s (attempt %d of %d)\n", result, s_attempts, MAX_ATTEMPTS);
     if (s_attempts == MAX_ATTEMPTS) {
         printf("No attempts left: locked until a restart\n");
-        s_locked = true;
+        s_state = SAFE_LOCKED;
         return;
     }
     safe_start();
@@ -38,7 +46,7 @@ static void use_attempt(const char *result)
 
 void safe_tick(int dir)
 {
-    if (s_locked) {
+    if (s_state != SAFE_ENTERING) {
         return;
     }
     if (dir == s_dir) {
@@ -55,8 +63,7 @@ void safe_tick(int dir)
         // The first click back after the last digit: the code is complete, check it
         if (memcmp(s_code, SECRET_CODE, sizeof s_code) == 0) {   // compares the arrays byte by byte
             printf("  OPEN\n");
-            s_attempts = 0;   // the right code: all attempts back
-            safe_start();
+            s_state = SAFE_OPEN;
         } else {
             use_attempt("WRONG");
         }
@@ -70,8 +77,13 @@ void safe_tick(int dir)
 
 void safe_reset(void)
 {
-    if (s_locked) {
+    if (s_state != SAFE_ENTERING) {
         return;
     }
     use_attempt("RESET");
+}
+
+bool safe_is_open(void)
+{
+    return s_state == SAFE_OPEN;
 }
