@@ -67,6 +67,7 @@ void safe_tick(int dir)
             s_state = SAFE_OPEN;
             s_event = SAFE_EVENT_OPENED;
         } else {
+            s_event = SAFE_EVENT_WRONG;
             use_attempt("WRONG");
         }
         return;
