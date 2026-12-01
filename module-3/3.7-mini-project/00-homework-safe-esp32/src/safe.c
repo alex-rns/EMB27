@@ -22,6 +22,7 @@ typedef enum {
 } safe_state_t;
 
 static safe_state_t s_state = SAFE_ENTERING;
+static safe_event_t s_event = SAFE_EVENT_NONE;   // waits here until safe_take_event() picks it up
 
 void safe_start(void)
 {
@@ -64,6 +65,7 @@ void safe_tick(int dir)
         if (memcmp(s_code, SECRET_CODE, sizeof s_code) == 0) {   // compares the arrays byte by byte
             printf("  OPEN\n");
             s_state = SAFE_OPEN;
+            s_event = SAFE_EVENT_OPENED;
         } else {
             use_attempt("WRONG");
         }
@@ -83,7 +85,9 @@ void safe_reset(void)
     use_attempt("RESET");
 }
 
-bool safe_is_open(void)
+safe_event_t safe_take_event(void)
 {
-    return s_state == SAFE_OPEN;
+    safe_event_t event = s_event;
+    s_event = SAFE_EVENT_NONE;
+    return event;
 }

@@ -3,6 +3,7 @@
 
 #include "button.h"
 #include "encoder.h"
+#include "rgb_led.h"
 #include "safe.h"
 #include "servo.h"
 
@@ -16,6 +17,7 @@ void app_main(void)
     button_init();
     servo_init();
     servo_set_angle(LOCK_CLOSED_DEG);
+    rgb_led_init();
     safe_start();
 
     int last_clicks = 0;
@@ -33,8 +35,9 @@ void app_main(void)
         if (button_pressed()) {
             safe_reset();
         }
-        if (safe_is_open()) {
-            servo_set_angle(LOCK_OPEN_DEG);   // every loop while open: the same angle again changes nothing
+        if (safe_take_event() == SAFE_EVENT_OPENED) {
+            servo_set_angle(LOCK_OPEN_DEG);
+            rgb_led_set(RGB_GREEN);
         }
         // Read often: a click and a click back between two reads cancel out, and the direction change is lost
         vTaskDelay(pdMS_TO_TICKS(20));
