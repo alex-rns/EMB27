@@ -44,3 +44,9 @@ void safe_tick(int dir)
     printf("0");
     fflush(stdout);
 }
+
+void safe_reset(void)
+{
+    printf("  RESET\n");
+    safe_start();
+}
