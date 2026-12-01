@@ -1,8 +1,8 @@
 {
   "folders": [
     {
-      "name": "01-homework-encoder-pcnt-esp32",
-      "path": "module-3/3.6-encoder-counting/01-homework-encoder-pcnt-esp32"
+      "name": "00-homework-safe-esp32",
+      "path": "module-3/3.7-mini-project/00-homework-safe-esp32"
     },
     {
       "path": ".",
