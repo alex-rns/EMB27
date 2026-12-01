@@ -50,6 +50,13 @@ void rgb_led_alarm(uint32_t duration_ms)
     s_alarm.end_us = s_alarm.start_us + (int64_t)duration_ms * 1000;
 }
 
+void rgb_led_alarm_forever(void)
+{
+    s_alarm.on = true;
+    s_alarm.start_us = esp_timer_get_time();
+    s_alarm.end_us = INT64_MAX;   // never reached: 2^63 us is about 292,000 years
+}
+
 void rgb_led_update(void)
 {
     if (!s_alarm.on) {

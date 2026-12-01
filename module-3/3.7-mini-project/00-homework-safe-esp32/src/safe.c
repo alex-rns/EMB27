@@ -40,6 +40,7 @@ static void use_attempt(const char *result)
     if (s_attempts == MAX_ATTEMPTS) {
         printf("No attempts left: locked until a restart\n");
         s_state = SAFE_LOCKED;
+        s_event = SAFE_EVENT_LOCKED;   // replaces a WRONG from the same attempt: the lock matters more
         return;
     }
     safe_start();

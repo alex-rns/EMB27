@@ -45,6 +45,9 @@ void app_main(void)
         case SAFE_EVENT_WRONG:
             rgb_led_alarm(WRONG_ALARM_MS);
             break;
+        case SAFE_EVENT_LOCKED:
+            rgb_led_alarm_forever();
+            break;
         case SAFE_EVENT_NONE:
             break;
         }

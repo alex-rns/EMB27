@@ -7,6 +7,7 @@ typedef enum {
     SAFE_EVENT_NONE,
     SAFE_EVENT_OPENED,   // the right code was entered: the safe stays open until a restart
     SAFE_EVENT_WRONG,    // a wrong code was entered
+    SAFE_EVENT_LOCKED,   // the last attempt was used: the safe is locked until a restart
 } safe_event_t;
 
 void safe_start(void);
