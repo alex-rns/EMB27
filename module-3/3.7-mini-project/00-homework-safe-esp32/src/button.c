@@ -5,7 +5,7 @@
 
 #define BUTTON_GPIO 6   // KY-040 SW: shorts the pin to GND while pressed
 
-static bool s_was_down = false;   // the level at the last call
+static bool s_was_down = false;   // the level at the last read; button_init() takes the first one
 
 void button_init(void)
 {
@@ -15,6 +15,7 @@ void button_init(void)
         .pull_up_en = GPIO_PULLUP_ENABLE,   // keeps the pin HIGH while the button is up
     };
     ESP_ERROR_CHECK(gpio_config(&config));
+    s_was_down = gpio_get_level(BUTTON_GPIO) == 0;   // a button held at boot is not a press
 }
 
 // Call it every 20 ms. Contacts usually bounce for a few ms, shorter than the gap between two calls,
