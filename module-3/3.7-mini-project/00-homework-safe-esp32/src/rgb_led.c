@@ -21,10 +21,10 @@ static struct {
 
 static void write_pins(rgb_color_t color)
 {
-    // color & RGB_GREEN gives 2, not 1: compare with 0 to get a plain 0 or 1 level
-    ESP_ERROR_CHECK(gpio_set_level(LED_R_GPIO, (color & RGB_RED) != 0));
-    ESP_ERROR_CHECK(gpio_set_level(LED_G_GPIO, (color & RGB_GREEN) != 0));
-    ESP_ERROR_CHECK(gpio_set_level(LED_B_GPIO, (color & RGB_BLUE) != 0));
+    // Each pin is on only for its own colour: == gives 1 or 0, the level gpio_set_level() takes
+    ESP_ERROR_CHECK(gpio_set_level(LED_R_GPIO, color == RGB_RED));
+    ESP_ERROR_CHECK(gpio_set_level(LED_G_GPIO, color == RGB_GREEN));
+    ESP_ERROR_CHECK(gpio_set_level(LED_B_GPIO, color == RGB_BLUE));
 }
 
 void rgb_led_init(void)

@@ -5,11 +5,12 @@
 // A common-cathode RGB LED: each colour on its own GPIO, HIGH lights it.
 // One resistor on the common leg limits every colour: fine while one colour lights at a time
 // (two at once would share it, and the one with the lower forward voltage, red, would take most of the current).
+// One value is one colour, so two can never light at once
 typedef enum {
-    RGB_OFF = 0,
-    RGB_RED = 1 << 0,     // one bit per colour, so a colour says which legs light
-    RGB_GREEN = 1 << 1,
-    RGB_BLUE = 1 << 2,
+    RGB_OFF,
+    RGB_RED,
+    RGB_GREEN,
+    RGB_BLUE,
 } rgb_color_t;
 
 void rgb_led_init(void);

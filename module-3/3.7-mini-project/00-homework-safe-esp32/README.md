@@ -115,7 +115,8 @@ Not checked on the board: that the button uses an attempt (`RESET (attempt N of 
   only ignores the input. RST restarts the program, and the `static` variables start from their initial values again.
 - **One resistor for the RGB LED.** It sits on the common cathode, so it limits every colour, but only while one
   colour lights at a time: two at once would share it, and the one with the lower forward voltage (red) would take
-  most of the current. The code never lights two at once.
+  most of the current. The code can't light two at once: `rgb_color_t` names one colour, and each pin is on only
+  when the colour is its own.
 - **The servo needs its own 5 V** (about 100–250 mA while moving) and a joined ground. The board's 5V pin is not fed
   from USB on this board.
 - **The secret code sits in the firmware as plain digits.** Anyone who reads the flash can find it. A real lock
