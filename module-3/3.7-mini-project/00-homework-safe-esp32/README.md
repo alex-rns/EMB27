@@ -77,7 +77,8 @@ servo and the LED. The safe knows no pins, and the drivers know nothing about th
 
 ## Checked on the board
 
-Each commit was flashed and checked with PlatformIO's serial monitor:
+Each commit up to the READMEs was flashed and checked with PlatformIO's serial monitor. The review fixes after them
+were built, and the firmware with them was checked once:
 
 | Commit | What was done | What was seen |
 |---|---|---|
@@ -90,9 +91,11 @@ Each commit was flashed and checked with PlatformIO's serial monitor:
 | Extra: green LED | 4271 | green with `OPEN` |
 | Extra: 3 s alarm | a wrong code, turning during the blinking, then 4271 | red and blue for 3 s, then dark; the digits kept appearing while it blinked; green with `OPEN` |
 | Extra: endless alarm | three wrong codes, then RST | after the third the LED blinked without end; RST turned it off |
+| After the review fixes | three button presses, after a few digits or none; RST, then three more | `Code: 0  RESET (attempt 1 of 3)`, `Code: 042  RESET (attempt 2 of 3)`, `Code:   RESET (attempt 3 of 3)`, then `No attempts left: locked until a restart`; after RST the same with `03` and `00` |
 
-Not checked on the board: that the button uses an attempt (`RESET (attempt N of 3)`). It runs through the same
-`use_attempt()` as WRONG, which was checked.
+Not checked on the board, built only: a button held during a restart (the review fix reads its level at init, so it
+is not a press), the LED colours after the review made them a plain enum, and the last change, the loop of `main.c`
+split into three functions (the code only moved).
 
 ## Notes
 
