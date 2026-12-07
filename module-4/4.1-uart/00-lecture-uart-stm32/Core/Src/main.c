@@ -18,13 +18,11 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
-#include "stdio.h"
-#include "stdint.h"
-#include "string.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include <stdbool.h>
+#include <stdint.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -63,10 +61,18 @@ static void MX_USART2_UART_Init(void);
 /* USER CODE BEGIN 0 */
 #define MSG_LEN 128   // the longest message kept: a line typed in a terminal
 
-static uint8_t rx_byte;                // HAL_UART_Receive_IT writes each byte here, from the interrupt
-static uint8_t rec_buf[MSG_LEN];       // the message being received, without its end byte
-static uint32_t rec_len = 0;           // bytes in rec_buf
-static uint8_t tx_buf[MSG_LEN + 2];    // the echo + "\r\n"; global: HAL_UART_Transmit_IT sends it after the call returns
+static uint8_t rx_byte;                    // HAL_UART_Receive_IT writes each byte here, from the interrupt
+// Shared by the interrupt (writes) and the loop (reads): volatile, so the loop always reads memory
+static volatile uint8_t rec_buf[MSG_LEN];  // the message being received, without its end byte
+static volatile uint32_t rec_len = 0;      // bytes in rec_buf
+static volatile bool line_ready = false;   // a whole line waits in rec_buf: the interrupt leaves it alone until the loop clears this
+static uint8_t tx_buf[MSG_LEN + 2];        // the echo + "\r\n"; global: HAL_UART_Transmit_IT sends it after the call returns
+
+// The end of a message: Enter in a terminal sends \r or \n; Hercules in the lecture sends 0x00 or 0xCC
+static bool is_end(uint8_t b)
+{
+  return b == '\r' || b == '\n' || b == 0x00 || b == 0xCC;
+}
 
 /* USER CODE END 0 */
 
@@ -110,7 +116,20 @@ int main(void)
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  // Nothing to do here: the UART interrupt receives and echoes on its own
+	  // A whole line came and the last echo has gone out: send this one
+	  if (line_ready && huart1.gState == HAL_UART_STATE_READY)
+	  {
+		  uint32_t len = rec_len;
+		  for (uint32_t k = 0; k < len; k++)   // a loop, not memcpy: memcpy doesn't take a volatile buffer
+		  {
+			  tx_buf[k] = rec_buf[k];
+		  }
+		  tx_buf[len] = '\r';
+		  tx_buf[len + 1] = '\n';
+		  HAL_UART_Transmit_IT(&huart1, tx_buf, len + 2);   // doesn't wait: the interrupt sends it
+		  rec_len = 0;
+		  line_ready = false;   // last: only now the interrupt may write rec_buf again
+	  }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -264,32 +283,23 @@ static void MX_GPIO_Init(void)
 
 /* USER CODE BEGIN 4 */
 
-// Runs in the USART1 interrupt after each byte: keep it short
+// Runs in the USART1 interrupt after each byte: only stores it; the loop sends the echo
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
   if (huart->Instance != USART1)
   {
     return;
   }
-  // The end of a message: Enter in a terminal sends \r or \n, a hex terminal can send 0x00
-  if (rx_byte != '\r' && rx_byte != '\n' && rx_byte != 0x00)
+  if (!line_ready)   // while a line waits for the loop, new bytes are dropped
   {
-    if (rec_len < MSG_LEN)   // past the end the bytes are dropped: no write outside the array
+    if (is_end(rx_byte))
+    {
+      line_ready = (rec_len > 0);   // an empty line (the \n after a \r) is not a message
+    }
+    else if (rec_len < MSG_LEN)   // past the end the bytes are dropped: no write outside the array
     {
       rec_buf[rec_len++] = rx_byte;
     }
-  }
-  else
-  {
-    // Skip an empty line (the \n after a \r) and don't touch tx_buf while the last echo is still going out
-    if (rec_len > 0 && huart->gState == HAL_UART_STATE_READY)
-    {
-      memcpy(tx_buf, rec_buf, rec_len);
-      tx_buf[rec_len] = '\r';
-      tx_buf[rec_len + 1] = '\n';
-      HAL_UART_Transmit_IT(huart, tx_buf, rec_len + 2);   // doesn't wait: the interrupt sends it
-    }
-    rec_len = 0;
   }
   HAL_UART_Receive_IT(huart, &rx_byte, 1);   // re-arm: Receive_IT takes 1 byte and stops
 }
