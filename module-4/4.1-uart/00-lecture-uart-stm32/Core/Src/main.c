@@ -59,20 +59,10 @@ static void MX_USART2_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-#define MSG_LEN 128   // the longest message kept: a line typed in a terminal
+#define CMD_LEN 3   // one command is 3 bytes; the middle one sets the LED (as in the lecture)
 
-static uint8_t rx_byte;                    // HAL_UART_Receive_IT writes each byte here, from the interrupt
-// Shared by the interrupt (writes) and the loop (reads): volatile, so the loop always reads memory
-static volatile uint8_t rec_buf[MSG_LEN];  // the message being received, without its end byte
-static volatile uint32_t rec_len = 0;      // bytes in rec_buf
-static volatile bool line_ready = false;   // a whole line waits in rec_buf: the interrupt leaves it alone until the loop clears this
-static uint8_t tx_buf[MSG_LEN + 2];        // the echo + "\r\n"; global: HAL_UART_Transmit_IT sends it after the call returns
-
-// The end of a message: Enter in a terminal sends \r or \n; Hercules in the lecture sends 0x00 or 0xCC
-static bool is_end(uint8_t b)
-{
-  return b == '\r' || b == '\n' || b == 0x00 || b == 0xCC;
-}
+static uint8_t rec_buf[CMD_LEN];         // HAL_UART_Receive_IT fills it from the interrupt
+static volatile bool rx_flag = false;    // set by the interrupt when all CMD_LEN bytes came: volatile, the loop reads it
 
 /* USER CODE END 0 */
 
@@ -108,27 +98,28 @@ int main(void)
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
-  // Start the reception: the interrupt takes 1 byte, then HAL_UART_RxCpltCallback() runs
-  HAL_UART_Receive_IT(&huart1, &rx_byte, 1);
+  // Start the reception once, before the loop: the interrupt fills rec_buf, then HAL_UART_RxCpltCallback() runs
+  HAL_UART_Receive_IT(&huart1, rec_buf, CMD_LEN);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  // A whole line came and the last echo has gone out: send this one
-	  if (line_ready && huart1.gState == HAL_UART_STATE_READY)
+	  if (rx_flag)
 	  {
-		  uint32_t len = rec_len;
-		  for (uint32_t k = 0; k < len; k++)   // a loop, not memcpy: memcpy doesn't take a volatile buffer
+		  // == compares; a single = would write 0x01 into rec_buf[1] and always be true.
+		  // The Black Pill's LED on PC13 lights when the pin is LOW
+		  if (rec_buf[1] == 0x01 || rec_buf[1] == '1')   // the byte 0x01 from a hex terminal, or the key 1 (0x31)
 		  {
-			  tx_buf[k] = rec_buf[k];
+			  HAL_GPIO_WritePin(LAB_LED_GPIO_Port, LAB_LED_Pin, GPIO_PIN_RESET);   // on
 		  }
-		  tx_buf[len] = '\r';
-		  tx_buf[len + 1] = '\n';
-		  HAL_UART_Transmit_IT(&huart1, tx_buf, len + 2);   // doesn't wait: the interrupt sends it
-		  rec_len = 0;
-		  line_ready = false;   // last: only now the interrupt may write rec_buf again
+		  else if (rec_buf[1] == 0x00 || rec_buf[1] == '0')
+		  {
+			  HAL_GPIO_WritePin(LAB_LED_GPIO_Port, LAB_LED_Pin, GPIO_PIN_SET);     // off
+		  }
+		  rx_flag = false;
+		  HAL_UART_Receive_IT(&huart1, rec_buf, CMD_LEN);   // wait for the next command
 	  }
     /* USER CODE END WHILE */
 
@@ -283,25 +274,13 @@ static void MX_GPIO_Init(void)
 
 /* USER CODE BEGIN 4 */
 
-// Runs in the USART1 interrupt after each byte: only stores it; the loop sends the echo
+// Runs in the USART1 interrupt once all CMD_LEN bytes are in rec_buf: only raises the flag, the loop does the rest
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
-  if (huart->Instance != USART1)
+  if (huart->Instance == USART1)
   {
-    return;
+    rx_flag = true;
   }
-  if (!line_ready)   // while a line waits for the loop, new bytes are dropped
-  {
-    if (is_end(rx_byte))
-    {
-      line_ready = (rec_len > 0);   // an empty line (the \n after a \r) is not a message
-    }
-    else if (rec_len < MSG_LEN)   // past the end the bytes are dropped: no write outside the array
-    {
-      rec_buf[rec_len++] = rx_byte;
-    }
-  }
-  HAL_UART_Receive_IT(huart, &rx_byte, 1);   // re-arm: Receive_IT takes 1 byte and stops
 }
 
 // An error (overrun: a byte came before the last one was read; noise; framing) stops the reception: start it again
@@ -309,7 +288,7 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
   if (huart->Instance == USART1)
   {
-    HAL_UART_Receive_IT(huart, &rx_byte, 1);
+    HAL_UART_Receive_IT(huart, rec_buf, CMD_LEN);
   }
 }
 
