@@ -61,7 +61,10 @@ static void MX_USART2_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-char string[128] = {0};   // text for the UART: char, the type snprintf and strlen take
+#define MSG_LEN 128   // the longest message kept: a line typed in a terminal
+
+static uint8_t rec_buf[MSG_LEN];       // the message being received, without its end byte
+static uint8_t tx_buf[MSG_LEN + 2];    // the echo + "\r\n"; global: HAL_UART_Transmit_IT sends it after the call returns
 
 /* USER CODE END 0 */
 
@@ -102,14 +105,33 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  uint32_t i = 0;   // inside USER CODE: a CubeMX regenerate keeps it
+  uint32_t len = 0;   // bytes in rec_buf; inside USER CODE, so a CubeMX regenerate keeps it
+  uint8_t byte = 0;
   while (1)
   {
-	  i++;
-	  memset(string, '\0', 128);
-	  snprintf(string, 128, "Hello %lu\r\n", i);   // uint32_t is unsigned long on the ARM: %lu
-	  HAL_UART_Transmit(&huart1, (uint8_t *)string, strlen(string), 1000);   // the HAL takes bytes
-	  HAL_Delay(1000);
+	  // Waits up to 1 s for one byte; anything but HAL_OK means nothing came
+	  if (HAL_UART_Receive(&huart1, &byte, 1, 1000) != HAL_OK)
+	  {
+		  continue;
+	  }
+	  // The end of a message: Enter in a terminal sends \r or \n, a hex terminal can send 0x00
+	  if (byte != '\r' && byte != '\n' && byte != 0x00)
+	  {
+		  if (len < MSG_LEN)   // past the end the bytes are dropped: no write outside the array
+		  {
+			  rec_buf[len++] = byte;
+		  }
+		  continue;
+	  }
+	  // Skip an empty line (the \n after a \r) and don't touch tx_buf while the last echo is still going out
+	  if (len > 0 && huart1.gState == HAL_UART_STATE_READY)
+	  {
+		  memcpy(tx_buf, rec_buf, len);
+		  tx_buf[len] = '\r';
+		  tx_buf[len + 1] = '\n';
+		  HAL_UART_Transmit_IT(&huart1, tx_buf, len + 2);
+	  }
+	  len = 0;
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
