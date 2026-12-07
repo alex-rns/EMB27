@@ -12,6 +12,7 @@
 #define LINK_BAUD 9600         // the STM32's USART2 is set to 9600 in CubeMX: both sides must match
 
 #define BUTTON_GPIO 0          // the board's BOOT button: shorts GPIO 0 to GND; held during a reset it starts the download mode
+#define LED_GPIO 5             // LED + a 220-330 Ohm resistor to GND: HIGH lights it
 
 void app_main(void)
 {
@@ -34,6 +35,14 @@ void app_main(void)
     };
     ESP_ERROR_CHECK(gpio_config(&button));
 
+    gpio_config_t led = {
+        .pin_bit_mask = 1ULL << LED_GPIO,
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    ESP_ERROR_CHECK(gpio_config(&led));
+    bool led_on = false;
+    ESP_ERROR_CHECK(gpio_set_level(LED_GPIO, led_on));
+
     bool was_down = false;   // BOOT held at a reset starts the download mode, so the program never starts with it down
     while (1) {
         bool down = gpio_get_level(BUTTON_GPIO) == 0;
@@ -42,6 +51,16 @@ void app_main(void)
             printf("button: sent T\n");
         }
         was_down = down;
+
+        // Take every byte the STM32 sent since the last pass; 0 ticks: don't wait when nothing came
+        uint8_t byte;
+        while (uart_read_bytes(LINK_UART, &byte, 1, 0) == 1) {
+            if (byte == 'T') {   // the STM32's KEY was pressed
+                led_on = !led_on;
+                ESP_ERROR_CHECK(gpio_set_level(LED_GPIO, led_on));
+                printf("link: got T, LED %s\n", led_on ? "on" : "off");
+            }
+        }
         vTaskDelay(pdMS_TO_TICKS(20));   // 20 ms between reads: longer than the contact bounce, so one press is seen once
     }
 }
