@@ -21,7 +21,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include <stdbool.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -98,8 +98,16 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
+  bool key_was_down = false;
   while (1)
   {
+    bool key_down = HAL_GPIO_ReadPin(KEY_GPIO_Port, KEY_Pin) == GPIO_PIN_RESET;   // KEY shorts PA0 to GND; the pull-up keeps it HIGH otherwise
+    if (key_down && !key_was_down)   // only the moment it goes down
+    {
+      HAL_UART_Transmit(&huart2, (const uint8_t *)"T", 1, 10);   // 'T' = toggle the ESP32's LED; 1 byte at 9600 takes about 1 ms
+    }
+    key_was_down = key_down;
+    HAL_Delay(20);   // 20 ms between reads: longer than the contact bounce, so one press is seen once
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
