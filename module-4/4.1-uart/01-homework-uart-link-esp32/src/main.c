@@ -25,7 +25,7 @@ void app_main(void)
     };
     ESP_ERROR_CHECK(uart_param_config(LINK_UART, &uart));
     ESP_ERROR_CHECK(uart_set_pin(LINK_UART, LINK_TX_GPIO, LINK_RX_GPIO, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE));
-    // RX buffer 256 bytes (the driver needs more than the 128-byte hardware FIFO); no TX buffer: a write waits until sent
+    // RX buffer 256 bytes (the driver needs more than the 128-byte hardware FIFO); no TX buffer: a write returns once its bytes are in the TX FIFO
     ESP_ERROR_CHECK(uart_driver_install(LINK_UART, 256, 0, 0, NULL, 0));
 
     gpio_config_t button = {
@@ -52,14 +52,12 @@ void app_main(void)
         }
         was_down = down;
 
-        // Take every byte the STM32 sent since the last pass; 0 ticks: don't wait when nothing came
+        // One byte from the STM32 per pass; 0 ticks: don't wait when nothing came, the rest waits in the driver's buffer
         uint8_t byte;
-        while (uart_read_bytes(LINK_UART, &byte, 1, 0) == 1) {
-            if (byte == 'T') {   // the STM32's KEY was pressed
-                led_on = !led_on;
-                ESP_ERROR_CHECK(gpio_set_level(LED_GPIO, led_on));
-                printf("link: got T, LED %s\n", led_on ? "on" : "off");
-            }
+        if (uart_read_bytes(LINK_UART, &byte, 1, 0) == 1 && byte == 'T') {   // the STM32's KEY was pressed
+            led_on = !led_on;
+            ESP_ERROR_CHECK(gpio_set_level(LED_GPIO, led_on));
+            printf("link: got T, LED %s\n", led_on ? "on" : "off");
         }
         vTaskDelay(pdMS_TO_TICKS(20));   // 20 ms between reads: longer than the contact bounce, so one press is seen once
     }
