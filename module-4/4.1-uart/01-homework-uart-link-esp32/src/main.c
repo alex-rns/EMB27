@@ -3,8 +3,12 @@
 
 #include "driver/gpio.h"
 #include "driver/uart.h"
+#include "esp_event.h"
+#include "esp_netif.h"
+#include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "nvs_flash.h"
 
 #define LINK_UART UART_NUM_1   // the link to the STM32; UART0 stays the USB log
 #define LINK_TX_GPIO 17        // to the STM32's PA3 (USART2 RX)
@@ -13,6 +17,9 @@
 
 #define BUTTON_GPIO 0          // the board's BOOT button: shorts GPIO 0 to GND; held during a reset it starts the download mode
 #define LED_GPIO 5             // LED + a 220-330 Ohm resistor to GND: HIGH lights it
+
+#define AP_SSID "EMB27-UART-LINK"   // the ESP32's own Wi-Fi network; open, no password: anyone nearby can join
+#define AP_MAX_CLIENTS 2            // a phone and a laptop
 
 static void link_init(void)
 {
@@ -49,6 +56,29 @@ static void led_init(void)
     ESP_ERROR_CHECK(gpio_set_level(LED_GPIO, 0));   // off, as handle_link() expects at the start
 }
 
+// The ESP32 opens its own Wi-Fi network (soft access point); a client gets an address from it, the ESP32 is 192.168.4.1
+static void wifi_ap_init(void)
+{
+    ESP_ERROR_CHECK(nvs_flash_init());                  // Wi-Fi keeps its calibration data in NVS, a key-value area of the flash
+    ESP_ERROR_CHECK(esp_netif_init());                  // the TCP/IP stack
+    ESP_ERROR_CHECK(esp_event_loop_create_default());   // Wi-Fi reports its events (a client joined, ...) through it
+    esp_netif_create_default_wifi_ap();                 // the access point's network interface, with a DHCP server for the clients
+
+    wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
+    ESP_ERROR_CHECK(esp_wifi_init(&init));
+    wifi_config_t ap = {
+        .ap = {
+            .ssid = AP_SSID,                  // ssid_len left 0: the name ends at its '\0'
+            .authmode = WIFI_AUTH_OPEN,
+            .max_connection = AP_MAX_CLIENTS,
+        },   // channel left 0: the driver picks one
+    };
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap));
+    ESP_ERROR_CHECK(esp_wifi_start());
+    printf("wifi: network %s is up\n", AP_SSID);
+}
+
 // The moment BOOT goes down, sends 'T' to the STM32
 static void handle_button(void)
 {
@@ -79,6 +109,7 @@ void app_main(void)
     link_init();
     button_init();
     led_init();
+    wifi_ap_init();
 
     while (1) {
         handle_button();
