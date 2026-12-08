@@ -4,6 +4,7 @@
 #include "driver/gpio.h"
 #include "driver/uart.h"
 #include "esp_event.h"
+#include "esp_http_server.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
@@ -79,6 +80,64 @@ static void wifi_ap_init(void)
     printf("wifi: network %s is up\n", AP_SSID);
 }
 
+// The page at http://192.168.4.1: a click on the button sends POST /toggle and stays on the page.
+// The C compiler joins the adjacent string literals into one string; single quotes in the HTML need no escaping in C.
+static const char PAGE_HTML[] =
+    "<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'>"
+    "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+    "<link rel='icon' href='data:,'>"   // an empty icon: the browser asks for no /favicon.ico
+    "<title>STM32 LED</title><style>"
+    ":root{color-scheme:light dark;--bg:#f2f4f7;--card:#fff;--text:#1d2025;--muted:#6b7280;--accent:#2563eb}"
+    "@media(prefers-color-scheme:dark){:root{--bg:#111317;--card:#1b1e24;--text:#e8eaed;--muted:#9aa0a8;--accent:#4f8cff}}"
+    "body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);"
+    "font-family:system-ui,sans-serif}"
+    ".card{box-sizing:border-box;width:min(320px,90vw);padding:32px 24px;border-radius:20px;background:var(--card);text-align:center;"
+    "box-shadow:0 4px 24px rgba(0,0,0,.12)}"
+    "h1{margin:0 0 4px;font-size:22px}"
+    "p{margin:0;color:var(--muted);font-size:14px}"
+    "button{width:140px;height:140px;margin:28px 0 16px;border:0;border-radius:50%;background:var(--accent);color:#fff;"
+    "font-size:20px;font-weight:600;cursor:pointer;transition:transform .1s}"
+    "button:active{transform:scale(.94)}"
+    "</style></head><body><div class='card'>"
+    "<h1>STM32 LED</h1><p>ESP32 &rarr; UART &rarr; STM32</p>"
+    "<button onclick='toggle()'>Toggle</button>"
+    "<p id='status'>Tap to switch the LED</p>"
+    "</div><script>"
+    "let sent=0;"
+    "function toggle(){"
+    "const status=document.getElementById('status');"
+    "fetch('/toggle',{method:'POST'})"
+    ".then(r=>{if(!r.ok)throw r.status;sent++;status.textContent='Sent: '+sent})"
+    ".catch(()=>{status.textContent='No answer from the ESP32'})}"
+    "</script></body></html>";
+
+// GET /: sends the page
+static esp_err_t page_get(httpd_req_t *req)
+{
+    printf("web: page sent\n");
+    return httpd_resp_sendstr(req, PAGE_HTML);
+}
+
+// POST /toggle: sends 'T' to the STM32, like the BOOT button; runs in the server's task, the UART driver locks its TX
+static esp_err_t toggle_post(httpd_req_t *req)
+{
+    uart_write_bytes(LINK_UART, "T", 1);
+    printf("web: sent T\n");
+    return httpd_resp_send(req, NULL, 0);   // an empty 200 OK: the page has nothing to show
+}
+
+static void web_init(void)
+{
+    httpd_handle_t server = NULL;
+    httpd_config_t config = HTTPD_DEFAULT_CONFIG();   // port 80
+    ESP_ERROR_CHECK(httpd_start(&server, &config));   // the server runs in a FreeRTOS task of its own
+    httpd_uri_t page = { .uri = "/", .method = HTTP_GET, .handler = page_get };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &page));
+    httpd_uri_t toggle = { .uri = "/toggle", .method = HTTP_POST, .handler = toggle_post };
+    ESP_ERROR_CHECK(httpd_register_uri_handler(server, &toggle));
+    printf("web: open http://192.168.4.1\n");
+}
+
 // The moment BOOT goes down, sends 'T' to the STM32
 static void handle_button(void)
 {
@@ -110,6 +169,7 @@ void app_main(void)
     button_init();
     led_init();
     wifi_ap_init();
+    web_init();
 
     while (1) {
         handle_button();
