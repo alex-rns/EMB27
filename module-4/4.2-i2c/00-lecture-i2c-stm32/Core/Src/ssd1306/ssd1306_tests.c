@@ -110,6 +110,16 @@ const unsigned char github_logo_64x64[] = {
 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
 };
 
+unsigned char custom_screen[SSD1306_BUFFER_SIZE] = {0};
+
+const unsigned char* ssd_1306_GetGarfield(void)
+{
+	custom_screen[0] = 0xFF;
+	custom_screen[64] = 0xFF;
+	custom_screen[SSD1306_BUFFER_SIZE-1] = 0xFF;
+	return custom_screen;
+}
+
 void ssd1306_TestBorder() {
     ssd1306_Fill(Black);
    
