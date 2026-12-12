@@ -2,7 +2,7 @@
 #define CLOCK_DISPLAY_H
 
 #include <stdbool.h>
-#include "clock_time.h"
+#include "rtc_clock.h"        // clock_time_t
 #include "weather_sensor.h"   // weather_t
 
 void clock_display_init(void);
