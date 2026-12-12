@@ -2,8 +2,9 @@
 #include "rtc_clock.h"
 #include "clock_display.h"
 
-// The lecture's pause, kept for now: with ~100 ms of UpdateScreen one pass takes ~1.14 s, so a second can be skipped
-#define LOOP_DELAY_MS 1000
+// Pause between redraws. One pass = ~100 ms of UpdateScreen + this, so the screen refreshes ~5 times a second:
+// a new second shows up at most ~200 ms late and none is skipped (the lecture's 1000 ms gave a 1.14 s pass)
+#define LOOP_DELAY_MS 100
 
 void app_init(I2C_HandleTypeDef *hi2c)
 {
