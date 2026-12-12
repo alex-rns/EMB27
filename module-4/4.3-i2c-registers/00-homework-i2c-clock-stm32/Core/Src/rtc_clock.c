@@ -1,0 +1,15 @@
+#include "rtc_clock.h"
+#include "ds1307/ds1307.h"
+
+void rtc_clock_init(I2C_HandleTypeDef *hi2c)
+{
+  DS1307_Init(hi2c);   // keeps the handle and clears the clock-halt bit, so the time runs
+}
+
+void rtc_clock_read(clock_time_t *t)
+{
+  // Three separate transfers: if the second ticks between them, the fields can come from two different times
+  t->hour = DS1307_GetHour();     // 24 h mode only: the library masks the 12/24 h bits away
+  t->min = DS1307_GetMinute();
+  t->sec = DS1307_GetSecond();
+}
