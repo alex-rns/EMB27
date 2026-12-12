@@ -1,12 +1,13 @@
-// Temperature from the BME280 on the shared I2C bus, through Bosch's BME280_SensorAPI (Core/Src/bme280).
-// The library knows the registers and the formulas; this file gives it the bus and picks the settings.
+// Temperature, humidity and pressure from the BME280 on the shared I2C bus, through Bosch's BME280_SensorAPI
+// (Core/Src/bme280). The library knows the registers and the formulas; this file gives it the bus and the settings.
 #include <math.h>   // lround
-#include "temp_sensor.h"
+#include "weather_sensor.h"
 #include "bme280/bme280.h"
 
 #define SENSOR_ADDR (BME280_I2C_ADDR_PRIM << 1)   // 0x76: SDO tied to GND on the module; HAL wants it shifted
 #define I2C_TIMEOUT_MS 10   // the longest transfer (26 bytes of calibration) takes ~3 ms at 100 kHz
 #define US_PER_MS 1000u
+#define PA_PER_HPA 100.0
 #define BUS_ERROR (-1)      // any non-zero result tells the library the transfer failed
 
 static struct {
@@ -36,12 +37,12 @@ static void delay_us(uint32_t period_us, void *intf_ptr)
   HAL_Delay((period_us + US_PER_MS - 1) / US_PER_MS);   // HAL counts whole ms: round up, never shorter than asked
 }
 
-void temp_sensor_init(I2C_HandleTypeDef *hi2c)
+void weather_sensor_init(I2C_HandleTypeDef *hi2c)
 {
   struct bme280_settings settings = {
-    .osr_t = BME280_OVERSAMPLING_1X,
-    .osr_p = BME280_NO_OVERSAMPLING,   // pressure and humidity are not shown: not measured
-    .osr_h = BME280_NO_OVERSAMPLING,
+    .osr_t = BME280_OVERSAMPLING_1X,   // one sample each: the screen's steps are coarser than the noise
+    .osr_p = BME280_OVERSAMPLING_1X,
+    .osr_h = BME280_OVERSAMPLING_1X,
     .filter = BME280_FILTER_COEFF_OFF,
     .standby_time = BME280_STANDBY_TIME_0_5_MS,
   };
@@ -61,13 +62,16 @@ void temp_sensor_init(I2C_HandleTypeDef *hi2c)
   delay_us(meas_us, NULL);   // the first measurement: before it the registers hold their reset value
 }
 
-bool temp_sensor_read(int16_t *tenths_c)
+bool weather_sensor_read(weather_t *w)
 {
   struct bme280_data data;
 
-  if (!s_sensor.ready || bme280_get_sensor_data(BME280_TEMP, &data, &s_sensor.dev) != BME280_OK) {
+  if (!s_sensor.ready || bme280_get_sensor_data(BME280_ALL, &data, &s_sensor.dev) != BME280_OK) {
     return false;
   }
-  *tenths_c = (int16_t)lround(data.temperature * 10.0);   // the library's default build gives degC as a double
+  // The library's default build gives doubles: degC, %RH and Pa
+  w->temp_tenths = (int16_t)lround(data.temperature * 10.0);
+  w->humidity_pct = (uint8_t)lround(data.humidity);
+  w->pressure_hpa = (uint16_t)lround(data.pressure / PA_PER_HPA);
   return true;
 }

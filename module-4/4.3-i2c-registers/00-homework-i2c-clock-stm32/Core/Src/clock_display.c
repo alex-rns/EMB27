@@ -4,8 +4,9 @@
 #include "ssd1306/ssd1306_fonts.h"
 
 // One buffer for every text, sized as the compiler counts the longest (a uint8_t up to 3 digits, a uint16_t up
-// to 5): "Sat 255.255.65535" = 17 + 1. The real texts are "15:33" (5), "59" (2), "Sat 14.02.2026" (14), "23.4 C" (6)
-#define TEXT_SIZE 18
+// to 5): "-6553.9C 255% 65535hPa" = 22 + 1. The real texts are "15:33" (5), "59" (2), "Sat 14.02.2026" (14) and
+// "23.4C 45% 1013hPa" (17)
+#define TEXT_SIZE 23
 // Top line: "HH:MM" in Font_16x26 (5 * 16 = 80 px), a 4 px gap, "SS" in Font_11x18 (2 * 11 = 22 px): 106 px, centred
 #define HHMM_X 11
 #define HHMM_Y 2
@@ -14,9 +15,9 @@
 // "Sat 14.02.2026" in Font_7x10 is 14 * 7 = 98 px wide, centred; 3 rows under the big font's cell (it ends at row 27)
 #define DATE_X 15
 #define DATE_Y 31
-#define TEMP_X 43         // "23.4 C" in Font_7x10 is 6 * 7 = 42 px: centred
-#define TEMP_Y 44         // 3 rows under the date
-#define BAR_Y_TOP 58      // the seconds bar: the bottom 6 rows, under the temperature (it ends at row 53)
+#define WEATHER_X 4       // "23.4C 45% 1013hPa" in Font_7x10 is 17 * 7 = 119 px: centred
+#define WEATHER_Y 44      // 3 rows under the date
+#define BAR_Y_TOP 58      // the seconds bar: the bottom 6 rows, under the weather line (it ends at row 53)
 #define BAR_Y_BOTTOM 63
 #define SEC_PER_MIN 60
 
@@ -28,7 +29,7 @@ void clock_display_init(void)
   ssd1306_Init();   // ends by sending an all-black screen
 }
 
-void clock_display_show(const clock_time_t *t, bool temp_ok, int16_t temp_tenths)
+void clock_display_show(const clock_time_t *t, bool weather_ok, const weather_t *w)
 {
   char text[TEXT_SIZE];
 
@@ -45,16 +46,17 @@ void clock_display_show(const clock_time_t *t, bool temp_ok, int16_t temp_tenths
   ssd1306_SetCursor(DATE_X, DATE_Y);
   ssd1306_WriteString(text, Font_7x10, White);
 
-  if (temp_ok) {
+  if (weather_ok) {
     // The sign goes separately: -0.5 degC is -5 tenths, and -5 / 10 = 0 would lose it
-    uint16_t abs_tenths = (uint16_t)((temp_tenths < 0) ? -temp_tenths : temp_tenths);
-    snprintf(text, sizeof text, "%s%u.%u C", (temp_tenths < 0) ? "-" : "", abs_tenths / 10u, abs_tenths % 10u);
+    uint16_t abs_tenths = (uint16_t)((w->temp_tenths < 0) ? -w->temp_tenths : w->temp_tenths);
+    snprintf(text, sizeof text, "%s%u.%uC %d%% %dhPa", (w->temp_tenths < 0) ? "-" : "", abs_tenths / 10u,
+             abs_tenths % 10u, w->humidity_pct, w->pressure_hpa);
   } else {
-    snprintf(text, sizeof text, "--.- C");
+    snprintf(text, sizeof text, "--.-C --%% ----hPa");
   }
-  // The text's length changes ("9.9 C" vs "23.4 C"): wipe the line, or old pixels stay at its end
-  ssd1306_FillRectangle(0, TEMP_Y, SSD1306_WIDTH - 1, TEMP_Y + Font_7x10.height - 1, Black);
-  ssd1306_SetCursor(TEMP_X, TEMP_Y);
+  // The text's length changes ("9.9C" vs "23.4C", "999hPa"): wipe the line, or old pixels stay at its end
+  ssd1306_FillRectangle(0, WEATHER_Y, SSD1306_WIDTH - 1, WEATHER_Y + Font_7x10.height - 1, Black);
+  ssd1306_SetCursor(WEATHER_X, WEATHER_Y);
   ssd1306_WriteString(text, Font_7x10, White);
 
   // Seconds bar: grows across the screen during each minute, 0 px at :00, 125 px at :59

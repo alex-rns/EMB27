@@ -2,11 +2,11 @@
 #define CLOCK_DISPLAY_H
 
 #include <stdbool.h>
-#include <stdint.h>
 #include "clock_time.h"
+#include "weather_sensor.h"   // weather_t
 
 void clock_display_init(void);
-// temp_ok false shows "--.- C" instead of temp_tenths (0.1 degC)
-void clock_display_show(const clock_time_t *t, bool temp_ok, int16_t temp_tenths);
+// weather_ok false shows dashes instead of *w
+void clock_display_show(const clock_time_t *t, bool weather_ok, const weather_t *w);
 
 #endif // CLOCK_DISPLAY_H
