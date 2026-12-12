@@ -1,5 +1,6 @@
 #include "app.h"
 #include "rtc_clock.h"
+#include "temp_sensor.h"
 #include "clock_display.h"
 
 // Pause between redraws. One pass = ~100 ms of UpdateScreen + this, so the screen refreshes ~5 times a second:
@@ -19,12 +20,16 @@ void app_init(I2C_HandleTypeDef *hi2c)
   const clock_time_t set_time = RTC_SET_TIME;
   rtc_clock_set(&set_time);
 #endif
+  temp_sensor_init(hi2c);   // no sensor: the screen shows "--.- C"
 }
 
 void app_loop(void)
 {
   clock_time_t now;
+  int16_t temp_tenths = 0;
+
   rtc_clock_read(&now);
-  clock_display_show(&now);
+  bool temp_ok = temp_sensor_read(&temp_tenths);
+  clock_display_show(&now, temp_ok, temp_tenths);
   HAL_Delay(LOOP_DELAY_MS);
 }

@@ -4,17 +4,19 @@
 #include "ssd1306/ssd1306_fonts.h"
 
 // One buffer for every text, sized as the compiler counts the longest (a uint8_t up to 3 digits, a uint16_t up
-// to 5): "Sat 255.255.65535" = 17 + 1. The real texts are "15:33" (5), "59" (2) and "Sat 14.02.2026" (14)
+// to 5): "Sat 255.255.65535" = 17 + 1. The real texts are "15:33" (5), "59" (2), "Sat 14.02.2026" (14), "23.4 C" (6)
 #define TEXT_SIZE 18
 // Top line: "HH:MM" in Font_16x26 (5 * 16 = 80 px), a 4 px gap, "SS" in Font_11x18 (2 * 11 = 22 px): 106 px, centred
 #define HHMM_X 11
 #define HHMM_Y 2
 #define SS_X 95     // HHMM_X + 80 + 4
 #define SS_Y 8      // digit bottoms aligned: a Font_16x26 digit ends at row 20 of its cell, a Font_11x18 one at row 14
-// "Sat 14.02.2026" in Font_7x10 is 14 * 7 = 98 px wide, centred; 8 rows under the big font's cell (it ends at row 27)
+// "Sat 14.02.2026" in Font_7x10 is 14 * 7 = 98 px wide, centred; 3 rows under the big font's cell (it ends at row 27)
 #define DATE_X 15
-#define DATE_Y 36
-#define BAR_Y_TOP 58      // the seconds bar: the bottom 6 rows, under the date (it ends at row 45)
+#define DATE_Y 31
+#define TEMP_X 43         // "23.4 C" in Font_7x10 is 6 * 7 = 42 px: centred
+#define TEMP_Y 44         // 3 rows under the date
+#define BAR_Y_TOP 58      // the seconds bar: the bottom 6 rows, under the temperature (it ends at row 53)
 #define BAR_Y_BOTTOM 63
 #define SEC_PER_MIN 60
 
@@ -26,7 +28,7 @@ void clock_display_init(void)
   ssd1306_Init();   // ends by sending an all-black screen
 }
 
-void clock_display_show(const clock_time_t *t)
+void clock_display_show(const clock_time_t *t, bool temp_ok, int16_t temp_tenths)
 {
   char text[TEXT_SIZE];
 
@@ -41,6 +43,18 @@ void clock_display_show(const clock_time_t *t)
   uint8_t dow = (t->dow <= 7) ? t->dow : 0;        // a garbage register must not index past the table
   snprintf(text, sizeof text, "%.3s %02d.%02d.%04d", DOW_NAMES[dow], t->date, t->month, t->year);
   ssd1306_SetCursor(DATE_X, DATE_Y);
+  ssd1306_WriteString(text, Font_7x10, White);
+
+  if (temp_ok) {
+    // The sign goes separately: -0.5 degC is -5 tenths, and -5 / 10 = 0 would lose it
+    uint16_t abs_tenths = (uint16_t)((temp_tenths < 0) ? -temp_tenths : temp_tenths);
+    snprintf(text, sizeof text, "%s%u.%u C", (temp_tenths < 0) ? "-" : "", abs_tenths / 10u, abs_tenths % 10u);
+  } else {
+    snprintf(text, sizeof text, "--.- C");
+  }
+  // The text's length changes ("9.9 C" vs "23.4 C"): wipe the line, or old pixels stay at its end
+  ssd1306_FillRectangle(0, TEMP_Y, SSD1306_WIDTH - 1, TEMP_Y + Font_7x10.height - 1, Black);
+  ssd1306_SetCursor(TEMP_X, TEMP_Y);
   ssd1306_WriteString(text, Font_7x10, White);
 
   // Seconds bar: grows across the screen during each minute, 0 px at :00, 125 px at :59
