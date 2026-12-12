@@ -13,3 +13,14 @@ void rtc_clock_read(clock_time_t *t)
   t->min = DS1307_GetMinute();
   t->sec = DS1307_GetSecond();
 }
+
+void rtc_clock_set(const clock_time_t *t)
+{
+  DS1307_SetSecond(t->sec);   // seconds first: a carry from the old seconds can't then bump the new minutes
+  DS1307_SetMinute(t->min);
+  DS1307_SetHour(t->hour);    // writes 24 h mode
+  DS1307_SetDayOfWeek(t->dow);
+  DS1307_SetDate(t->date);
+  DS1307_SetMonth(t->month);
+  DS1307_SetYear(t->year);    // also keeps the century in the DS1307's RAM (0x10): GetYear reads it from there
+}
