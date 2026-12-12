@@ -20,16 +20,16 @@ void app_init(I2C_HandleTypeDef *hi2c)
   const clock_time_t set_time = RTC_SET_TIME;
   rtc_clock_set(&set_time);
 #endif
-  weather_sensor_init(hi2c);   // no sensor: the screen shows dashes
+  weather_sensor_init(hi2c);
 }
 
 void app_loop(void)
 {
   clock_time_t now;
-  weather_t weather = { 0 };
+  weather_t weather;
 
   rtc_clock_read(&now);
-  bool weather_ok = weather_sensor_read(&weather);
-  clock_display_show(&now, weather_ok, &weather);
+  weather_sensor_read(&weather);
+  clock_display_show(&now, &weather);
   HAL_Delay(LOOP_DELAY_MS);
 }

@@ -3,10 +3,8 @@
 #include "ssd1306/ssd1306.h"
 #include "ssd1306/ssd1306_fonts.h"
 
-// One buffer for every text, sized as the compiler counts the longest (a uint8_t up to 3 digits, a uint16_t up
-// to 5): "-6553.9C 255% 65535hPa" = 22 + 1. The real texts are "15:33" (5), "59" (2), "Sat 14.02.2026" (14) and
-// "23.4C 45% 1013hPa" (17)
-#define TEXT_SIZE 23
+// One buffer for every text, with room to spare: GCC's -Wformat-truncation counts each number at its type's widest
+#define TEXT_SIZE 32
 // Top line: "HH:MM" in Font_16x26 (5 * 16 = 80 px), a 4 px gap, "SS" in Font_11x18 (2 * 11 = 22 px): 106 px, centred
 #define HHMM_X 11
 #define HHMM_Y 2
@@ -21,17 +19,18 @@
 #define BAR_Y_BOTTOM 63
 #define SEC_PER_MIN 60
 
-// Index = clock_time_t.dow (1 = Monday); 0 stands for a value outside 1-7
-static const char *const DOW_NAMES[] = { "---", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };
+static const char *const DOW_NAMES[] = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" };   // dow 1 = Monday
 
 void clock_display_init(void)
 {
   ssd1306_Init();   // ends by sending an all-black screen
 }
 
-void clock_display_show(const clock_time_t *t, bool weather_ok, const weather_t *w)
+void clock_display_show(const clock_time_t *t, const weather_t *w)
 {
   char text[TEXT_SIZE];
+
+  ssd1306_Fill(Black);   // each frame starts from a black buffer, so nothing of the last one stays
 
   snprintf(text, sizeof text, "%02d:%02d", t->hour, t->min);
   ssd1306_SetCursor(HHMM_X, HHMM_Y);
@@ -41,30 +40,17 @@ void clock_display_show(const clock_time_t *t, bool weather_ok, const weather_t 
   ssd1306_SetCursor(SS_X, SS_Y);
   ssd1306_WriteString(text, Font_11x18, White);
 
-  uint8_t dow = (t->dow <= 7) ? t->dow : 0;        // a garbage register must not index past the table
-  snprintf(text, sizeof text, "%.3s %02d.%02d.%04d", DOW_NAMES[dow], t->date, t->month, t->year);
+  snprintf(text, sizeof text, "%s %02d.%02d.%04d", DOW_NAMES[t->dow - 1], t->date, t->month, t->year);
   ssd1306_SetCursor(DATE_X, DATE_Y);
   ssd1306_WriteString(text, Font_7x10, White);
 
-  if (weather_ok) {
-    // The sign goes separately: -0.5 degC is -5 tenths, and -5 / 10 = 0 would lose it
-    uint16_t abs_tenths = (uint16_t)((w->temp_tenths < 0) ? -w->temp_tenths : w->temp_tenths);
-    snprintf(text, sizeof text, "%s%u.%uC %d%% %dhPa", (w->temp_tenths < 0) ? "-" : "", abs_tenths / 10u,
-             abs_tenths % 10u, w->humidity_pct, w->pressure_hpa);
-  } else {
-    snprintf(text, sizeof text, "--.-C --%% ----hPa");
-  }
-  // The text's length changes ("9.9C" vs "23.4C", "999hPa"): wipe the line, or old pixels stay at its end
-  ssd1306_FillRectangle(0, WEATHER_Y, SSD1306_WIDTH - 1, WEATHER_Y + Font_7x10.height - 1, Black);
+  snprintf(text, sizeof text, "%d.%dC %d%% %dhPa", w->temp_tenths / 10, w->temp_tenths % 10, w->humidity_pct,
+           w->pressure_hpa);
   ssd1306_SetCursor(WEATHER_X, WEATHER_Y);
   ssd1306_WriteString(text, Font_7x10, White);
 
-  // Seconds bar: grows across the screen during each minute, 0 px at :00, 125 px at :59
-  uint8_t bar_w = (uint8_t)(t->sec * SSD1306_WIDTH / SEC_PER_MIN);
-  ssd1306_FillRectangle(0, BAR_Y_TOP, SSD1306_WIDTH - 1, BAR_Y_BOTTOM, Black);   // wipe the previous bar
-  if (bar_w > 0) {   // bar_w - 1 would wrap to 255 and fill the whole row
-    ssd1306_FillRectangle(0, BAR_Y_TOP, bar_w - 1, BAR_Y_BOTTOM, White);
-  }
+  // Seconds bar: grows across the screen during each minute, 1 px wide at :00, 126 px at :59
+  ssd1306_FillRectangle(0, BAR_Y_TOP, t->sec * SSD1306_WIDTH / SEC_PER_MIN, BAR_Y_BOTTOM, White);
 
-  ssd1306_UpdateScreen();                          // sends the whole buffer: ~100 ms at 100 kHz
+  ssd1306_UpdateScreen();   // sends the whole buffer: ~100 ms at 100 kHz
 }

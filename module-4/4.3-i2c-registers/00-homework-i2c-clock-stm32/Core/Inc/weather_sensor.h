@@ -1,7 +1,6 @@
 #ifndef WEATHER_SENSOR_H
 #define WEATHER_SENSOR_H
 
-#include <stdbool.h>
 #include <stdint.h>
 #include "stm32f4xx_hal.h"   // I2C_HandleTypeDef
 
@@ -13,6 +12,6 @@ typedef struct {
 } weather_t;
 
 void weather_sensor_init(I2C_HandleTypeDef *hi2c);
-bool weather_sensor_read(weather_t *w);   // false: no sensor or the read failed, *w left as it was
+void weather_sensor_read(weather_t *w);
 
 #endif // WEATHER_SENSOR_H
