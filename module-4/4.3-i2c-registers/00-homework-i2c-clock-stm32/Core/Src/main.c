@@ -18,18 +18,10 @@
 /* USER CODE END Header */
 /* Includes ------------------------------------------------------------------*/
 #include "main.h"
-#include "ssd1306/ssd1306.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "ssd1306/ssd1306.h"
-#include "ssd1306/ssd1306_tests.h"
-#include "ssd1306/ssd1306_fonts.h"
-
-#include "ds1307/ds1307.h"
-
-#include <stdio.h>   // snprintf
-
+#include "app.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -67,10 +59,7 @@ static void MX_USART1_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
-#define OLED_I2C__ADDR (3CU)
-#define RTC_I2C__ADDR (68U)
-#define EEPROM_I2C__ADDR (50U)
-#define BME_I2C__ADDR (76U)
+
 /* USER CODE END 0 */
 
 /**
@@ -105,34 +94,17 @@ int main(void)
   MX_I2C1_Init();
   MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
-
+  app_init(&hi2c1);
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-
-  ssd1306_Init();
-  DS1307_Init(&hi2c1);
-//  const unsigned char* garfield = ssd_1306_GetGarfield();
-//  ssd1306_DrawBitmap(0,0,garfield,128,64,White);
-//  ssd1306_UpdateScreen();       // DrawBitmap only changes the RAM buffer; this sends it to the display
-  char s_time[9] = {0};
   while (1)
   {
-	  uint8_t sec = DS1307_GetSecond();
-	  uint8_t min = DS1307_GetMinute();
-	  uint8_t hour = DS1307_GetHour();
-
-	  // HH:MM:SS
-	  snprintf(s_time, 9, "%02d:%02d:%02d", hour, min, sec);
-
-	  ssd1306_SetCursor(8, 8);
-	  ssd1306_WriteString(s_time, Font_11x18, White);
-	  ssd1306_UpdateScreen();
-	  HAL_Delay(1000);
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+    app_loop();
   }
   /* USER CODE END 3 */
 }
