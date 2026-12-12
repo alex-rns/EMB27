@@ -21,7 +21,7 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+#include <stdbool.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -58,7 +58,19 @@ static void MX_USART2_UART_Init(void);
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+static uint8_t link_byte;   // HAL_UART_Receive_IT puts each byte from the ESP32 here
 
+// The moment KEY goes down, sends 'T' to the ESP32
+static void handle_key(void)
+{
+  static bool s_key_was_down = false;   // remembered between calls; a KEY held at the start counts as one press
+  bool key_down = HAL_GPIO_ReadPin(KEY_GPIO_Port, KEY_Pin) == GPIO_PIN_RESET;   // KEY shorts PA0 to GND; the pull-up keeps it HIGH otherwise
+  if (key_down && !s_key_was_down)   // only the moment it goes down
+  {
+    HAL_UART_Transmit(&huart2, (const uint8_t *)"T", 1, 10);   // 'T' = toggle the ESP32's LED; 1 byte at 9600 takes about 1 ms
+  }
+  s_key_was_down = key_down;
+}
 /* USER CODE END 0 */
 
 /**
@@ -93,13 +105,15 @@ int main(void)
   MX_USART1_UART_Init();
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
-
+  HAL_UART_Receive_IT(&huart2, &link_byte, 1);   // wait for 1 byte from the ESP32; then HAL_UART_RxCpltCallback() runs
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+    handle_key();
+    HAL_Delay(20);   // 20 ms between reads: longer than the contact bounce, so one press is seen once
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -252,6 +266,28 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
+
+// Runs in the USART2 interrupt when a byte from the ESP32 has come
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+  if (huart->Instance == USART2)
+  {
+    if (link_byte == 'T')   // 'T' = toggle: the ESP32's button was pressed
+    {
+      HAL_GPIO_TogglePin(LED_GPIO_Port, LED_Pin);
+    }
+    HAL_UART_Receive_IT(&huart2, &link_byte, 1);   // Receive_IT takes 1 byte and stops: wait for the next one
+  }
+}
+
+// An error (an overrun, noise, a broken frame) stops the reception: start it again
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+  if (huart->Instance == USART2)
+  {
+    HAL_UART_Receive_IT(&huart2, &link_byte, 1);
+  }
+}
 
 /* USER CODE END 4 */
 
