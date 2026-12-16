@@ -15,8 +15,9 @@ lecture code is the teacher's.
 | # | Step | Type | What it shows |
 |---|---|---|---|
 | 00 | lecture-spi-link: [stm32](00-lecture-spi-link-stm32/) · [esp32](00-lecture-spi-link-esp32/) | lecture | ESP32 master ↔ STM32 slave (SPI1, hardware NSS, PA8 READY), mode 0 at 100 kHz. Two protocols, one active at a time: `spi_lab`, 6-byte frames through `HAL_SPI_TransmitReceive_IT` with READY, and `app_single`, one request byte, then a 16-byte struct back. `spi_lab` is active in both steps, `app_single` commented out |
+| 01 | homework-spi-request-response: [stm32](01-homework-spi-request-response-stm32/) · [esp32](01-homework-spi-request-response-esp32/) | homework | the roles swapped: the STM32 is the master with a software chip select (PA4), the ESP32 the slave (`spi_slave`); once a second a request, then a dummy transfer that clocks the slave's reply out (the request's seq + dummy bytes), 8 Mbit/s ([assignment](01-homework-spi-request-response-stm32/README.md#assignment)) |
 
-Wiring: ESP32 GPIO12 SCLK → PA5, GPIO11 MOSI → PA7, GPIO13 MISO ← PA6, GPIO10 CS → PA4, GPIO9 READY ← PA8, GND ↔ GND.
+Lecture wiring (the homework uses the same wires): ESP32 GPIO12 SCLK → PA5, GPIO11 MOSI → PA7, GPIO13 MISO ← PA6, GPIO10 CS → PA4, GPIO9 READY ← PA8, GND ↔ GND.
 
 ## Working with the steps
 
