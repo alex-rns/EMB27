@@ -90,3 +90,8 @@ then the monitor at 115200. Flash the ESP32 first (see the notes).
 - **8 MHz is too fast for the kit's logic analyzer** (24 MS/s: 3 samples per clock, unreliable decoding). Raise the
   prescaler (8 → 1 MHz) to look at the frames.
 - A failed `HAL_SPI_TransmitReceive` is not checked: `s_rx` then keeps the previous reply.
+- **PA4 is also the chip select of the board's SPI flash** (U3 on this WeAct V3.1, wired to PA4–PA7), so every frame
+  selects it too. Our frames start with `A5` or `00`, which a W25Q-family flash doesn't recognise (the chip's type is
+  unverified), so it stays off MISO. A frame starting with a flash command (`03` read, `9F` ID, `05` status) would
+  make it drive MISO against the ESP32. Moving CS to a free pin takes only the pin in CubeMX and one wire: the code
+  uses `SPI_CS_Pin`.
