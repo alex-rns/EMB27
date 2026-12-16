@@ -1,8 +1,8 @@
 {
   "folders": [
     {
-      "name": "00-lecture-spi-link-esp32",
-      "path": "module-4/4.5-bme280-spi/00-lecture-spi-link-esp32"
+      "name": "01-homework-spi-request-response-esp32",
+      "path": "module-4/4.5-bme280-spi/01-homework-spi-request-response-esp32"
     },
     {
       "path": ".",
