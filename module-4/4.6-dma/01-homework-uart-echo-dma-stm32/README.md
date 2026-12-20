@@ -58,8 +58,13 @@ and the end of a transmit come through it), DMA2 Stream 2, DMA2 Stream 7.
 | 1 byte | 2000 | 2.39 / 2.66 / 6.24 ms | 0.17 ms |
 | 64 bytes | 300 | 12.10 / 12.33 / 13.00 ms | 11.11 ms |
 
-With 32 bytes and more most of the RTT is the bytes' time on the wire. With 1 byte the other ~2.2 ms are spent
-outside the wire; the USB adapter and the macOS driver look like the main part (not measured separately). The project
+A second run of the default, from CubeIDE's own terminal (Window → Show View → Terminal → Local Terminal), gave
+6.28 / 6.54 / 9.54 ms:
+
+![rtt.py's output in CubeIDE's terminal: 1000 packets of 32 bytes, 0 lost, RTT min 6.28 avg 6.54 max 9.54 ms](rtt-terminal.png)
+
+With 32 bytes and more most of the RTT is the bytes' time on the wire. With 1 byte the other ~2.5 ms (on average) are
+spent outside the wire; the USB adapter and the macOS driver look like the main part (not measured separately). The project
 builds without warnings.
 
 ## Working with the step
