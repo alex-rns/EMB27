@@ -69,12 +69,17 @@ Different numbers with no code touching the buffer: the DMA keeps writing it. Th
 1052
 1046
 ```
-Six lines in 3.2 s: two a second. The project builds without warnings.
+Six lines in 3.2 s: two a second. The same stream in CubeIDE's Console:
+
+![CubeIDE's Console showing the ADC values, one line every 500 ms](serial-console.png)
+
+The project builds without warnings.
 
 ## Working with the step
 
 STM32CubeIDE: File → Open Projects from File System → this folder; Run. Open a serial monitor at 115200 on the
-adapter's port. Watch `s_adc_buf` in the debugger (Live Expressions) to see the DMA fill it.
+adapter's port; in CubeIDE: Console → Open Console ▾ → Command Shell Console → Connection Type Serial Port → New
+(`/dev/cu.usbserial-*`, 115200 8N1). Watch `s_adc_buf` in the debugger (Live Expressions) to see the DMA fill it.
 
 ## Notes
 
