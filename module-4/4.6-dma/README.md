@@ -11,7 +11,7 @@ straight from memory (memory to peripheral, normal mode); the CPU only starts th
 
 | # | Step | Type | What it shows |
 |---|---|---|---|
-| 00 | [homework-adc-dma-uart-stm32](00-homework-adc-dma-uart-stm32/) | homework | ADC1 (PA1) into a 64-sample buffer by circular DMA; twice a second one sample goes to the console over USART1 by DMA ([assignment](00-homework-adc-dma-uart-stm32/README.md#assignment)) |
+| 00 | [homework-adc-dma-uart-stm32](00-homework-adc-dma-uart-stm32/) | homework | ADC1 (PA1) into a 64-sample buffer by circular DMA; twice a second the latest sample and the oscilloscope's Vmin, Vmax, Vpp, Vavg (mV) go to the console over USART1 by DMA ([assignment](00-homework-adc-dma-uart-stm32/README.md#assignment)) |
 
 ## Working with the steps
 
