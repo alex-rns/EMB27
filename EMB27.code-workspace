@@ -1,8 +1,8 @@
 {
   "folders": [
     {
-      "name": "01-homework-spi-request-response-esp32",
-      "path": "module-4/4.5-bme280-spi/01-homework-spi-request-response-esp32"
+      "name": "00-homework-data-logger-esp32",
+      "path": "module-4/4.8-data-logger/00-homework-data-logger-esp32"
     },
     {
       "path": ".",
