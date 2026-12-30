@@ -212,6 +212,8 @@ void ssd1306_Reset(void);
 void ssd1306_WriteCommand(uint8_t byte);
 void ssd1306_WriteData(uint8_t* buffer, size_t buff_size);
 SSD1306_Error_t ssd1306_FillBuffer(uint8_t* buf, uint32_t len);
+// Local change (EMB27 4.8): the screen buffer, so the caller can send it by DMA
+uint8_t* ssd1306_GetBuffer(void);
 
 _END_STD_C
 
