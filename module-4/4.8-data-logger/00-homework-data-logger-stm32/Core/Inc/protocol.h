@@ -12,6 +12,8 @@
 #ifndef PROTOCOL_H
 #define PROTOCOL_H
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 typedef enum {
@@ -57,5 +59,10 @@ _Static_assert(sizeof(proto_settings_t) == 102, "settings DATA is 102 bytes");
 _Static_assert(sizeof(proto_status_t) == 1, "status DATA is 1 byte");
 
 #define PROTO_FRAME_MAX (1 + sizeof(proto_settings_t) + 1)  // the longest frame, 104 bytes
+
+// Writes [req][data][crc] into out (PROTO_FRAME_MAX bytes) and returns the frame's length
+size_t proto_frame_build(uint8_t *out, uint8_t req, const void *data, size_t data_len);
+// true when the bytes are one whole frame: a known type, the length that type has, the right CRC
+bool proto_frame_valid(const uint8_t *frame, size_t len);
 
 #endif

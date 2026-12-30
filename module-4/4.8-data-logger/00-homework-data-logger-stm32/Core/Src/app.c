@@ -4,6 +4,8 @@
 #include "display.h"
 #include "eeprom.h"
 #include "i2c_bus.h"
+#include "link.h"
+#include "protocol.h"
 #include "rtc_clock.h"
 #include "settings.h"
 #include "status.h"
@@ -52,7 +54,26 @@ static system_status_t current_status(void)
     return STATUS_INIT;
 }
 
-void app_init(I2C_HandleTypeDef *hi2c)
+// Item 8: the time and the reading go to the ESP32, one frame per poll
+static void send_telemetry(void)
+{
+    rtc_time_t now;
+    rtc_clock_read(&now);
+    proto_telemetry_t msg = {
+        .year = now.year,
+        .month = now.month,
+        .day = now.day,
+        .hour = now.hour,
+        .minute = now.minute,
+        .second = now.second,
+        .temp_tenths = s_weather.temp_tenths,
+        .humidity_pct = s_weather.humidity_pct,
+        .pressure_hpa = s_weather.pressure_hpa,
+    };
+    link_send(PROTO_MSG_TELEMETRY, &msg, sizeof msg);
+}
+
+void app_init(I2C_HandleTypeDef *hi2c, UART_HandleTypeDef *huart)
 {
     i2c_bus_clear(hi2c);  // first: every module below talks over I2C1
     display_init(hi2c);
@@ -62,6 +83,7 @@ void app_init(I2C_HandleTypeDef *hi2c)
     const rtc_time_t set_time = RTC_SET_TIME;
     rtc_clock_set(&set_time);
 #endif
+    link_init(huart);
     eeprom_init(hi2c);
     s_settings_result = settings_load(&s_settings);
     weather_sensor_init(hi2c);
@@ -76,6 +98,9 @@ void app_loop(void)
     }
     if (period_elapsed(&s_last_poll_ms, s_settings.poll_period_ms)) {
         s_weather_ok = weather_sensor_read(&s_weather);
+        if (s_weather_ok) {
+            send_telemetry();
+        }
     }
     if (period_elapsed(&s_last_draw_ms, DISPLAY_PERIOD_MS)) {
         rtc_time_t now;
