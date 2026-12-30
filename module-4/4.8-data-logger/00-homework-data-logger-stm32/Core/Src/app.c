@@ -55,7 +55,7 @@ static system_status_t current_status(void)
 void app_init(I2C_HandleTypeDef *hi2c)
 {
     i2c_bus_clear(hi2c);  // first: every module below talks over I2C1
-    display_init();
+    display_init(hi2c);
     display_boot_animation();
     rtc_clock_init(hi2c);
 #if RTC_SET_ON_BOOT
@@ -71,6 +71,9 @@ void app_init(I2C_HandleTypeDef *hi2c)
 
 void app_loop(void)
 {
+    if (display_busy()) {
+        return;  // a frame is going out by DMA and holds I2C1: the clock and the sensor wait their turn
+    }
     if (period_elapsed(&s_last_poll_ms, s_settings.poll_period_ms)) {
         s_weather_ok = weather_sensor_read(&s_weather);
     }

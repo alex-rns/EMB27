@@ -3,9 +3,10 @@
 #include <stdlib.h>  // abs
 #include <string.h>  // strlen
 #include "display.h"
-#include "stm32f4xx_hal.h"  // HAL_Delay
 #include "ssd1306/ssd1306.h"
 #include "ssd1306/ssd1306_fonts.h"
+
+#define I2C_TIMEOUT_MS 10  // the 7-byte window command takes under 1 ms
 
 // One buffer for every text, with room to spare: GCC's -Wformat-truncation counts each number at its type's widest
 #define TEXT_SIZE 32
@@ -59,9 +60,31 @@ static const eye_frame_t BOOT_FRAMES[] = {
     {0,      0, 0,  0},
 };
 
-void display_init(void)
+static I2C_HandleTypeDef *s_i2c;
+
+void display_init(I2C_HandleTypeDef *hi2c)
 {
-    ssd1306_Init();  // the OLED's start-up commands over I2C1 (hi2c1 is set in ssd1306_conf.h)
+    s_i2c = hi2c;
+    ssd1306_Init();  // the start-up commands, blocking; the library talks over hi2c1 (ssd1306_conf.h), the same bus
+}
+
+// The whole frame in one DMA transfer, back at once. ssd1306_Init set horizontal addressing, so after the window
+// commands, which also move the RAM pointer to column 0 of page 0 (SSD1306 datasheet 10.1.4-10.1.5, p. 35-36),
+// 1024 data bytes fill the screen row by row. display_busy() tells when they have gone.
+static void send_frame(void)
+{
+    static const uint8_t window[] = {0x21, 0, SSD1306_WIDTH - 1, 0x22, 0, SSD1306_HEIGHT / 8 - 1};
+
+    // The byte after the address: 0x00 "commands follow", 0x40 "screen data follows"
+    HAL_I2C_Mem_Write(s_i2c, SSD1306_I2C_ADDR, 0x00, I2C_MEMADD_SIZE_8BIT, (uint8_t *)window, sizeof window,
+                      I2C_TIMEOUT_MS);
+    HAL_I2C_Mem_Write_DMA(s_i2c, SSD1306_I2C_ADDR, 0x40, I2C_MEMADD_SIZE_8BIT, ssd1306_GetBuffer(),
+                          SSD1306_BUFFER_SIZE);
+}
+
+bool display_busy(void)
+{
+    return HAL_I2C_GetState(s_i2c) != HAL_I2C_STATE_READY;  // READY again once the HAL has sent the STOP
 }
 
 // One eye with its centre at column x, into the buffer only
@@ -89,7 +112,10 @@ void display_boot_animation(void)
         ssd1306_Fill(Black);
         draw_eye(EYE_LEFT_X, &BOOT_FRAMES[i]);
         draw_eye(EYE_RIGHT_X, &BOOT_FRAMES[i]);
-        ssd1306_UpdateScreen();
+        send_frame();
+        while (display_busy()) {
+            // the next frame is drawn into the same buffer: wait till the DMA has sent this one
+        }
         HAL_Delay(FRAME_PAUSE_MS);  // blocking is fine here: start-up, nothing else to show yet
     }
 }
@@ -129,5 +155,5 @@ void display_show(const rtc_time_t *t, const weather_t *w, system_status_t statu
 
     draw_centered(STATUS_Y, STATUS_TEXT[status], Font_7x10);
 
-    ssd1306_UpdateScreen();  // sends the whole buffer to the OLED (about 100 ms at 100 kHz)
+    send_frame();  // back at once; the DMA sends the 1 KB (about 100 ms at 100 kHz) on its own
 }
