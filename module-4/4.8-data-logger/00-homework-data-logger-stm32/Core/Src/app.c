@@ -1,5 +1,6 @@
 #include <stdbool.h>
 #include <stddef.h>  // NULL
+#include <string.h>  // memcpy
 #include "app.h"
 #include "display.h"
 #include "eeprom.h"
@@ -73,6 +74,30 @@ static void send_telemetry(void)
     link_send(PROTO_MSG_TELEMETRY, &msg, sizeof msg);
 }
 
+// Item 6: the ESP32 asks at start. The answer is what settings_load() gave: the defaults when nothing was saved,
+// and then an empty SSID tells the ESP32 there are no credentials
+static void send_settings(void)
+{
+    proto_settings_t msg = { .poll_period_ms = s_settings.poll_period_ms };
+    _Static_assert(sizeof msg.wifi_ssid == sizeof s_settings.wifi_ssid
+                   && sizeof msg.wifi_password == sizeof s_settings.wifi_password,
+                   "settings_t and proto_settings_t must hold strings of the same size");
+    memcpy(msg.wifi_ssid, s_settings.wifi_ssid, sizeof msg.wifi_ssid);
+    memcpy(msg.wifi_password, s_settings.wifi_password, sizeof msg.wifi_password);
+    link_send(PROTO_MSG_SETTINGS, &msg, sizeof msg);
+}
+
+static void handle_frame(const uint8_t *frame)
+{
+    switch (frame[0]) {
+    case PROTO_MSG_SETTINGS_GET:
+        send_settings();
+        break;
+    default:
+        break;  // the types only the STM32 sends; SETTINGS_SAVE and STATUS come in the next steps
+    }
+}
+
 void app_init(I2C_HandleTypeDef *hi2c, UART_HandleTypeDef *huart)
 {
     i2c_bus_clear(hi2c);  // first: every module below talks over I2C1
@@ -95,6 +120,12 @@ void app_loop(void)
 {
     if (display_busy()) {
         return;  // a frame is going out by DMA and holds I2C1: the clock and the sensor wait their turn
+    }
+    // A frame from the ESP32 waits in link's slot while a screen frame is drawn and sent: up to ~140 ms
+    // (display_show took 139 ms with the transfer blocking, step 1.9)
+    uint8_t frame[PROTO_FRAME_MAX];
+    if (link_receive(frame) > 0) {
+        handle_frame(frame);
     }
     if (period_elapsed(&s_last_poll_ms, s_settings.poll_period_ms)) {
         s_weather_ok = weather_sensor_read(&s_weather);
