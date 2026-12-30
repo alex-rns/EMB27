@@ -11,6 +11,11 @@
 // or a frame got lost
 #define SETTINGS_RETRY_MS 1000
 
+// Step 2.4, until the settings page of stage 3: an STM32 with no credentials saved gets these
+#define TEST_POLL_PERIOD_MS 2000
+#define TEST_WIFI_SSID "test-ssid"
+#define TEST_WIFI_PASSWORD "test-password"
+
 static const char *TAG = "logger";
 static proto_settings_t s_settings;  // from the STM32: the Wi-Fi credentials for stage 3
 static bool s_have_settings;
@@ -24,6 +29,18 @@ static void handle_telemetry(const uint8_t *data)
              t.minute, t.second, t.temp_tenths / 10.0, t.humidity_pct, t.pressure_hpa);
 }
 
+static void save_test_settings(void)
+{
+    const proto_settings_t s = {
+        .poll_period_ms = TEST_POLL_PERIOD_MS,
+        .wifi_ssid = TEST_WIFI_SSID,  // the rest of the array is zeros
+        .wifi_password = TEST_WIFI_PASSWORD,
+    };
+    ESP_LOGI(TAG, "saving test settings on the STM32: poll every %d ms, Wi-Fi \"%s\"", TEST_POLL_PERIOD_MS,
+             TEST_WIFI_SSID);
+    link_send(PROTO_MSG_SETTINGS_SAVE, &s, sizeof s);
+}
+
 static void handle_settings(const uint8_t *data)
 {
     memcpy(&s_settings, data, sizeof s_settings);
@@ -33,6 +50,22 @@ static void handle_settings(const uint8_t *data)
     s_have_settings = true;
     ESP_LOGI(TAG, "settings: poll every %" PRIu32 " ms, Wi-Fi \"%s\"%s", s_settings.poll_period_ms,
              s_settings.wifi_ssid, s_settings.wifi_ssid[0] == '\0' ? " (no credentials yet)" : "");
+    if (s_settings.wifi_ssid[0] == '\0') {
+        save_test_settings();
+    }
+}
+
+static void handle_status(const uint8_t *data)
+{
+    static const char *const CODE_TEXT[] = {
+        [PROTO_CODE_OK] = "OK",
+        [PROTO_CODE_WIFI_FAILED] = "Wi-Fi failed",
+        [PROTO_CODE_SENSOR_FAILED] = "sensor failed",
+        [PROTO_CODE_EEPROM_FAILED] = "EEPROM failed",
+        [PROTO_CODE_BAD_SETTINGS] = "bad settings",
+    };
+    uint8_t code = data[0];  // proto_status_t is this one byte
+    ESP_LOGI(TAG, "STM32 status: %s", code < sizeof CODE_TEXT / sizeof CODE_TEXT[0] ? CODE_TEXT[code] : "unknown");
 }
 
 static void ask_for_settings(void)
@@ -62,8 +95,11 @@ void app_main(void)
         case PROTO_MSG_SETTINGS:
             handle_settings(&frame[1]);
             break;
+        case PROTO_MSG_STATUS:
+            handle_status(&frame[1]);
+            break;
         default:
-            break;  // STATUS comes in step 2.5
+            break;  // the types only the ESP32 sends
         }
     }
 }
