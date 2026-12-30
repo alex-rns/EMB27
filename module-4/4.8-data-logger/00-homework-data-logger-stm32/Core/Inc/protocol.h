@@ -20,7 +20,7 @@ typedef enum {
     PROTO_MSG_TELEMETRY = 0x01,      // STM32 -> ESP32, every poll period: proto_telemetry_t
     PROTO_MSG_SETTINGS_GET = 0x02,   // ESP32 -> STM32, no DATA
     PROTO_MSG_SETTINGS = 0x03,       // STM32 -> ESP32, the answer: proto_settings_t (an empty SSID: no credentials)
-    PROTO_MSG_SETTINGS_SAVE = 0x04,  // ESP32 -> STM32: proto_settings_t
+    PROTO_MSG_SETTINGS_SAVE = 0x04,  // ESP32 -> STM32: proto_settings_t; the answer is a STATUS
     PROTO_MSG_STATUS = 0x05,         // both ways: proto_status_t
 } proto_msg_t;
 
@@ -42,11 +42,17 @@ typedef struct __attribute__((packed)) {
     char wifi_password[65];  // up to 64 characters + '\0'
 } proto_settings_t;
 
+// The poll periods SETTINGS_SAVE accepts. Faster than 200 ms the STM32 can't keep the period: drawing and sending a
+// screen frame holds its loop up to ~140 ms every 200 ms. Slower than an hour a logger looks broken
+#define PROTO_POLL_MIN_MS 200
+#define PROTO_POLL_MAX_MS 3600000
+
 typedef enum {
-    PROTO_CODE_OK = 0,             // from the ESP32: Wi-Fi joined, ready
+    PROTO_CODE_OK = 0,             // from the ESP32: Wi-Fi joined, ready; from the STM32: the settings are saved
     PROTO_CODE_WIFI_FAILED = 1,    // the stored credentials don't work
     PROTO_CODE_SENSOR_FAILED = 2,  // the BME280 doesn't answer
     PROTO_CODE_EEPROM_FAILED = 3,  // the EEPROM doesn't answer
+    PROTO_CODE_BAD_SETTINGS = 4,   // SETTINGS_SAVE with a poll period out of PROTO_POLL_MIN_MS..PROTO_POLL_MAX_MS
 } proto_code_t;
 
 typedef struct __attribute__((packed)) {

@@ -87,14 +87,45 @@ static void send_settings(void)
     link_send(PROTO_MSG_SETTINGS, &msg, sizeof msg);
 }
 
+// Item 8: the ESP32 sends what the user set; the STM32 keeps it in the EEPROM and uses it at once.
+// The answer is a STATUS: OK, BAD_SETTINGS or EEPROM_FAILED
+static void save_settings(const uint8_t *data)
+{
+    proto_settings_t msg;
+    memcpy(&msg, data, sizeof msg);  // into a struct of its own: the frame's bytes may sit at any address
+    proto_status_t answer = { .code = PROTO_CODE_OK };
+
+    if (msg.poll_period_ms < PROTO_POLL_MIN_MS || msg.poll_period_ms > PROTO_POLL_MAX_MS) {
+        answer.code = PROTO_CODE_BAD_SETTINGS;
+    } else {
+        settings_t s = { .poll_period_ms = msg.poll_period_ms };
+        memcpy(s.wifi_ssid, msg.wifi_ssid, sizeof s.wifi_ssid);
+        memcpy(s.wifi_password, msg.wifi_password, sizeof s.wifi_password);
+        s.wifi_ssid[sizeof s.wifi_ssid - 1] = '\0';  // the strings come from the wire: end them here
+        s.wifi_password[sizeof s.wifi_password - 1] = '\0';
+        // Blocks ~50 ms (4 EEPROM pages, a 10 ms write each, plus the transfers), only when the user saves
+        if (settings_save(&s)) {
+            s_settings = s;  // the poll timer takes the new period at its next check
+            s_settings_result = SETTINGS_OK;
+        } else {
+            s_settings_result = SETTINGS_EEPROM_ERROR;  // shown on the status line
+            answer.code = PROTO_CODE_EEPROM_FAILED;
+        }
+    }
+    link_send(PROTO_MSG_STATUS, &answer, sizeof answer);
+}
+
 static void handle_frame(const uint8_t *frame)
 {
     switch (frame[0]) {
     case PROTO_MSG_SETTINGS_GET:
         send_settings();
         break;
+    case PROTO_MSG_SETTINGS_SAVE:
+        save_settings(&frame[1]);
+        break;
     default:
-        break;  // the types only the STM32 sends; SETTINGS_SAVE and STATUS come in the next steps
+        break;  // the types only the STM32 sends; STATUS from the ESP32 comes in the next step
     }
 }
 
