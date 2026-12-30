@@ -2,9 +2,10 @@
 #define DISPLAY_H
 
 #include "rtc_clock.h"       // rtc_time_t
+#include "status.h"          // system_status_t
 #include "weather_sensor.h"  // weather_t
 
 void display_init(void);
-void display_show(const rtc_time_t *t, const weather_t *w);  // w = NULL: the sensor didn't answer
+void display_show(const rtc_time_t *t, const weather_t *w, system_status_t status);  // w = NULL: no reading
 
 #endif

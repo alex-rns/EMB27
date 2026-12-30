@@ -5,6 +5,7 @@
 #include "eeprom.h"
 #include "rtc_clock.h"
 #include "settings.h"
+#include "status.h"
 #include "weather_sensor.h"
 
 // 1 writes RTC_SET_TIME into the DS1307 at start-up. Flash once with 1 and a time a little ahead, then again with 0:
@@ -35,6 +36,21 @@ static bool period_elapsed(uint32_t *last_ms, uint32_t period_ms)
     return true;
 }
 
+// The most important state first: errors, then missing credentials, then waiting for the ESP32
+static system_status_t current_status(void)
+{
+    if (s_settings_result == SETTINGS_EEPROM_ERROR) {
+        return STATUS_EEPROM_ERROR;
+    }
+    if (!s_weather_ok) {
+        return STATUS_SENSOR_ERROR;
+    }
+    if (s_settings.wifi_ssid[0] == '\0') {
+        return STATUS_NO_CREDS;
+    }
+    return STATUS_INIT;
+}
+
 void app_init(I2C_HandleTypeDef *hi2c)
 {
     display_init();
@@ -58,6 +74,6 @@ void app_loop(void)
     if (period_elapsed(&s_last_draw_ms, DISPLAY_PERIOD_MS)) {
         rtc_time_t now;
         rtc_clock_read(&now);
-        display_show(&now, s_weather_ok ? &s_weather : NULL);
+        display_show(&now, s_weather_ok ? &s_weather : NULL, current_status());
     }
 }
