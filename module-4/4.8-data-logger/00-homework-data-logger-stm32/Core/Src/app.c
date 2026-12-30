@@ -1,16 +1,37 @@
+#include <stdio.h>  // snprintf
 #include "app.h"
+#include "rtc_clock.h"
 #include "ssd1306/ssd1306.h"
 #include "ssd1306/ssd1306_fonts.h"
 
-void app_init(void)
+// 1 writes RTC_SET_TIME into the DS1307 at start-up. Flash once with 1 and a time a little ahead, then again with 0:
+// the DS1307 keeps counting on its battery, and with 1 every reset would rewind it
+#define RTC_SET_ON_BOOT 0
+#define RTC_SET_TIME { .year = 2026, .month = 12, .day = 30, .hour = 14, .minute = 47, .second = 31 }
+
+void app_init(I2C_HandleTypeDef *hi2c)
 {
-    ssd1306_Init();           // the OLED's start-up commands over I2C1 (hi2c1 is set in ssd1306_conf.h)
-    ssd1306_Fill(Black);      // clears the 1024-byte copy of the screen in RAM; nothing is sent yet
-    ssd1306_SetCursor(0, 0);  // top-left corner, in pixels
-    ssd1306_WriteString("Data logger", Font_7x10, White);
-    ssd1306_UpdateScreen();   // sends the whole buffer to the OLED (about 100 ms at 100 kHz)
+    ssd1306_Init();  // the OLED's start-up commands over I2C1 (hi2c1 is set in ssd1306_conf.h)
+    rtc_clock_init(hi2c);
+#if RTC_SET_ON_BOOT
+    const rtc_time_t set_time = RTC_SET_TIME;
+    rtc_clock_set(&set_time);
+#endif
 }
 
 void app_loop(void)
 {
+    rtc_time_t now;
+    char line[20];
+
+    rtc_clock_read(&now);
+
+    ssd1306_Fill(Black);  // clears the 1024-byte copy of the screen in RAM; nothing is sent yet
+    snprintf(line, sizeof line, "%04d-%02d-%02d", now.year, now.month, now.day);
+    ssd1306_SetCursor(0, 0);  // top-left corner, in pixels
+    ssd1306_WriteString(line, Font_7x10, White);
+    snprintf(line, sizeof line, "%02d:%02d:%02d", now.hour, now.minute, now.second);
+    ssd1306_SetCursor(0, 10);  // the next 10-pixel row
+    ssd1306_WriteString(line, Font_7x10, White);
+    ssd1306_UpdateScreen();  // sends the whole buffer to the OLED (about 100 ms at 100 kHz), so the loop runs ~10 times a second
 }
