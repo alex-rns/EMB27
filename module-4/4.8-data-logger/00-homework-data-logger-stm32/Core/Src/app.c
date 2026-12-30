@@ -1,3 +1,4 @@
+#include <stdbool.h>
 #include <stddef.h>  // NULL
 #include "app.h"
 #include "display.h"
@@ -9,6 +10,29 @@
 #define RTC_SET_ON_BOOT 0
 #define RTC_SET_TIME { .year = 2026, .month = 12, .day = 30, .hour = 14, .minute = 47, .second = 31 }
 
+#define POLL_PERIOD_DEFAULT_MS 1000  // the sensor poll period until the settings bring their own (the lecture: ~1 s)
+// The screen on a timer of its own, so the clock keeps ticking whatever the poll period: a frame every 200 ms plus its
+// ~100 ms transfer is well under a second, so every second shows
+#define DISPLAY_PERIOD_MS 200
+
+static uint32_t s_poll_period_ms = POLL_PERIOD_DEFAULT_MS;  // a variable: it will come from the EEPROM settings
+static uint32_t s_last_poll_ms;
+static uint32_t s_last_draw_ms;
+static weather_t s_weather;  // the last reading, shown on every frame until the next poll
+static bool s_weather_ok;
+
+// true once every period_ms, without waiting: the loop keeps running in between.
+// The unsigned subtraction stays right when HAL_GetTick() wraps to 0 after ~49.7 days.
+static bool period_elapsed(uint32_t *last_ms, uint32_t period_ms)
+{
+    uint32_t now_ms = HAL_GetTick();  // ms since start, counted by the SysTick interrupt
+    if (now_ms - *last_ms < period_ms) {
+        return false;
+    }
+    *last_ms = now_ms;
+    return true;
+}
+
 void app_init(I2C_HandleTypeDef *hi2c)
 {
     display_init();
@@ -18,15 +42,18 @@ void app_init(I2C_HandleTypeDef *hi2c)
     rtc_clock_set(&set_time);
 #endif
     weather_sensor_init(hi2c);
+    s_weather_ok = weather_sensor_read(&s_weather);  // the first reading now, not one period later
+    s_last_poll_ms = HAL_GetTick();
 }
 
 void app_loop(void)
 {
-    rtc_time_t now;
-    weather_t weather;
-
-    rtc_clock_read(&now);
-    bool weather_ok = weather_sensor_read(&weather);
-    // One frame takes about 100 ms (the screen transfer), so the loop runs ~10 times a second
-    display_show(&now, weather_ok ? &weather : NULL);
+    if (period_elapsed(&s_last_poll_ms, s_poll_period_ms)) {
+        s_weather_ok = weather_sensor_read(&s_weather);
+    }
+    if (period_elapsed(&s_last_draw_ms, DISPLAY_PERIOD_MS)) {
+        rtc_time_t now;
+        rtc_clock_read(&now);
+        display_show(&now, s_weather_ok ? &s_weather : NULL);
+    }
 }
