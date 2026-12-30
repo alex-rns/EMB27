@@ -54,6 +54,7 @@ static system_status_t current_status(void)
 void app_init(I2C_HandleTypeDef *hi2c)
 {
     display_init();
+    display_boot_animation();
     rtc_clock_init(hi2c);
 #if RTC_SET_ON_BOOT
     const rtc_time_t set_time = RTC_SET_TIME;

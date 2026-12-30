@@ -1,7 +1,9 @@
+#include <math.h>    // sqrtf
 #include <stdio.h>   // snprintf
 #include <stdlib.h>  // abs
 #include <string.h>  // strlen
 #include "display.h"
+#include "stm32f4xx_hal.h"  // HAL_Delay
 #include "ssd1306/ssd1306.h"
 #include "ssd1306/ssd1306_fonts.h"
 
@@ -24,9 +26,57 @@ static const char *const STATUS_TEXT[] = {
     [STATUS_INIT] = "Init",
 };
 
+// The boot animation: two eyes, one in each half of the screen
+#define EYE_LEFT_X 32
+#define EYE_RIGHT_X 96
+#define EYE_Y 32
+#define EYE_R 28           // the eyeballs: rows 4-60, columns 4-60 and 68-124
+#define PUPIL_R 10
+#define FRAME_PAUSE_MS 50  // plus the ~100 ms transfer of each frame: about 150 ms a frame
+
+typedef struct {
+    int8_t pupil_dx;  // the pupil's shift from the centre, px (+ is right)
+    uint8_t lid;      // how far each eyelid has come in, px: 0 open, EYE_R closed
+} eye_frame_t;
+
+// Look ahead, left, right, ahead, blink: 12 frames, about 1.8 s
+static const eye_frame_t BOOT_FRAMES[] = {
+    {0, 0},  {0, 0},  {-14, 0},    {-14, 0}, {14, 0}, {14, 0},
+    {0, 0},  {0, 14}, {0, EYE_R},  {0, 14},  {0, 0},  {0, 0},
+};
+
 void display_init(void)
 {
     ssd1306_Init();  // the OLED's start-up commands over I2C1 (hi2c1 is set in ssd1306_conf.h)
+}
+
+// One eye with its centre at column x, into the buffer only
+static void draw_eye(uint8_t x, const eye_frame_t *f)
+{
+    ssd1306_DrawCircle(x, EYE_Y, EYE_R, White);
+    ssd1306_FillCircle((uint8_t)(x + f->pupil_dx), EYE_Y, PUPIL_R, White);
+    ssd1306_FillCircle((uint8_t)(x + f->pupil_dx + 3), EYE_Y + 3, 3, Black);  // a glint, down and to the right
+    if (f->lid > 0) {
+        uint8_t top = EYE_Y - EYE_R + f->lid;     // the upper lid's edge
+        uint8_t bottom = EYE_Y + EYE_R - f->lid;  // the lower lid's edge
+        int h = EYE_R - f->lid;                   // how far the edges are from the centre
+        uint8_t half = (uint8_t)sqrtf((float)(EYE_R * EYE_R - h * h));  // half the eyeball's width there
+        ssd1306_FillRectangle(x - EYE_R, EYE_Y - EYE_R, x + EYE_R, top, Black);
+        ssd1306_FillRectangle(x - EYE_R, bottom, x + EYE_R, EYE_Y + EYE_R, Black);
+        ssd1306_Line(x - half, top, x + half, top, White);  // closed: both edges meet in one line
+        ssd1306_Line(x - half, bottom, x + half, bottom, White);
+    }
+}
+
+void display_boot_animation(void)
+{
+    for (size_t i = 0; i < sizeof BOOT_FRAMES / sizeof BOOT_FRAMES[0]; i++) {
+        ssd1306_Fill(Black);
+        draw_eye(EYE_LEFT_X, &BOOT_FRAMES[i]);
+        draw_eye(EYE_RIGHT_X, &BOOT_FRAMES[i]);
+        ssd1306_UpdateScreen();
+        HAL_Delay(FRAME_PAUSE_MS);  // blocking is fine here: start-up, nothing else to show yet
+    }
 }
 
 static void draw_centered(uint8_t y, const char *text, SSD1306_Font_t font)
