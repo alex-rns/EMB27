@@ -31,18 +31,32 @@ static const char *const STATUS_TEXT[] = {
 #define EYE_RIGHT_X 96
 #define EYE_Y 32
 #define EYE_R 28           // the eyeballs: rows 4-60, columns 4-60 and 68-124
-#define PUPIL_R 10
+#define IRIS_R 10          // the white disc
+#define PUPIL_R 3          // the dark dot in it
 #define FRAME_PAUSE_MS 50  // plus the ~100 ms transfer of each frame: about 150 ms a frame
 
 typedef struct {
-    int8_t pupil_dx;  // the pupil's shift from the centre, px (+ is right)
+    int8_t look_dx;   // where the eyes look: the iris's shift from the eye's centre, px (+ is right)
+    int8_t pupil_dx;  // the pupil's shift from the iris's centre, px (+ is right,
+    int8_t pupil_dy;  // + is down)
     uint8_t lid;      // how far each eyelid has come in, px: 0 open, EYE_R closed
 } eye_frame_t;
 
-// Look ahead, left, right, ahead, blink: 12 frames, about 1.8 s
+// 12 frames, about 1.8 s
 static const eye_frame_t BOOT_FRAMES[] = {
-    {0, 0},  {0, 0},  {-14, 0},    {-14, 0}, {14, 0}, {14, 0},
-    {0, 0},  {0, 14}, {0, EYE_R},  {0, 14},  {0, 0},  {0, 0},
+    // look  pupil  lid
+    {0,      0, 4,  0},      // ahead, the pupil low
+    {0,      0, 4,  0},
+    {-14,   -4, 0,  0},      // left, the pupil leans left
+    {-14,   -4, 0,  0},
+    {14,     4, 0,  0},      // right
+    {14,     4, 0,  0},
+    {0,      0, 4,  0},      // ahead again
+    {0,      0, 4,  14},     // blink
+    {0,      0, 4,  EYE_R},
+    {0,      0, 0,  14},     // behind the lids the pupil has come to the centre
+    {0,      0, 0,  0},
+    {0,      0, 0,  0},
 };
 
 void display_init(void)
@@ -54,8 +68,9 @@ void display_init(void)
 static void draw_eye(uint8_t x, const eye_frame_t *f)
 {
     ssd1306_DrawCircle(x, EYE_Y, EYE_R, White);
-    ssd1306_FillCircle((uint8_t)(x + f->pupil_dx), EYE_Y, PUPIL_R, White);
-    ssd1306_FillCircle((uint8_t)(x + f->pupil_dx + 3), EYE_Y + 3, 3, Black);  // a glint, down and to the right
+    uint8_t iris_x = (uint8_t)(x + f->look_dx);
+    ssd1306_FillCircle(iris_x, EYE_Y, IRIS_R, White);
+    ssd1306_FillCircle((uint8_t)(iris_x + f->pupil_dx), (uint8_t)(EYE_Y + f->pupil_dy), PUPIL_R, Black);
     if (f->lid > 0) {
         uint8_t top = EYE_Y - EYE_R + f->lid;     // the upper lid's edge
         uint8_t bottom = EYE_Y + EYE_R - f->lid;  // the lower lid's edge
