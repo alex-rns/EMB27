@@ -3,6 +3,7 @@
 #include "app.h"
 #include "display.h"
 #include "eeprom.h"
+#include "i2c_bus.h"
 #include "rtc_clock.h"
 #include "settings.h"
 #include "status.h"
@@ -53,6 +54,7 @@ static system_status_t current_status(void)
 
 void app_init(I2C_HandleTypeDef *hi2c)
 {
+    i2c_bus_clear(hi2c);  // first: every module below talks over I2C1
     display_init();
     display_boot_animation();
     rtc_clock_init(hi2c);
