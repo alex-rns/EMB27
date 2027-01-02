@@ -141,7 +141,6 @@ static void handle_frame(const uint8_t *frame)
 {
     switch (frame[0]) {
     case PROTO_MSG_SETTINGS_GET:
-        s_esp32_status = STATUS_INIT;  // the ESP32 asks only at its start: it hasn't joined the network yet
         send_settings();
         break;
     case PROTO_MSG_SETTINGS_SAVE:
