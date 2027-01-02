@@ -24,7 +24,9 @@ static const char *const STATUS_TEXT[] = {
     [STATUS_EEPROM_ERROR] = "EEPROM error",
     [STATUS_SENSOR_ERROR] = "BME280 error",
     [STATUS_NO_CREDS] = "No Wi-Fi creds",
+    [STATUS_WIFI_ERROR] = "Wi-Fi error",
     [STATUS_INIT] = "Init",
+    [STATUS_OK] = "OK",
 };
 
 // The boot animation: two eyes, one in each half of the screen
