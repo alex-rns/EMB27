@@ -6,13 +6,14 @@
 #include "freertos/task.h"  // xTaskGetTickCount
 #include "link.h"
 #include "protocol.h"
+#include "wifi.h"
 
 // Until the STM32 answers, ask again this often: it may still be starting (its boot animation takes ~2 s),
 // or a frame got lost
 #define SETTINGS_RETRY_MS 1000
 
-// The Wi-Fi state goes to the STM32 again this often: after its own reset it has forgotten it and can't ask,
-// so its status line says "Init" for at most this long
+// The Wi-Fi state goes to the STM32 this often: a new result reaches it within this long, and after its own reset
+// (it has forgotten the state and can't ask) its status line says "Init" for at most this long
 #define STATUS_PERIOD_MS 5000
 
 // Step 2.4, until the settings page of stage 3: an STM32 with no credentials saved gets these
@@ -44,15 +45,24 @@ static void save_test_settings(void)
     ESP_LOGI(TAG, "saving test settings on the STM32: poll every %d ms, Wi-Fi \"%s\"", TEST_POLL_PERIOD_MS,
              TEST_WIFI_SSID);
     link_send(PROTO_MSG_SETTINGS_SAVE, &s, sizeof s);
+    wifi_connect(TEST_WIFI_SSID, TEST_WIFI_PASSWORD);  // what the page will do with what the user typed
 }
 
-// Item 9. Step 2.5, until stage 3 brings Wi-Fi: "failed", what joining "test-ssid" will give (no such network)
+// Item 9: tell the STM32 whether the ESP32 joined the home network
 static void report_wifi(void)
 {
-    const proto_status_t status = { .code = PROTO_CODE_WIFI_FAILED };
-    ESP_LOGI(TAG, "telling the STM32: Wi-Fi failed (test: no Wi-Fi code yet)");
+    proto_status_t status;
+    switch (wifi_state()) {
+    case WIFI_STATE_CONNECTED:
+        status.code = PROTO_CODE_OK;
+        break;
+    case WIFI_STATE_FAILED:
+        status.code = PROTO_CODE_WIFI_FAILED;
+        break;
+    default:
+        return;  // no result yet: the STM32 keeps showing "Init"
+    }
     link_send(PROTO_MSG_STATUS, &status, sizeof status);
-    s_last_report = xTaskGetTickCount();
 }
 
 static void handle_settings(const uint8_t *data)
@@ -67,7 +77,7 @@ static void handle_settings(const uint8_t *data)
     if (s_settings.wifi_ssid[0] == '\0') {
         save_test_settings();
     } else {
-        report_wifi();  // at once; then the loop repeats it every STATUS_PERIOD_MS
+        wifi_connect(s_settings.wifi_ssid, s_settings.wifi_password);
     }
 }
 
@@ -96,13 +106,14 @@ void app_main(void)
     uint8_t frame[PROTO_FRAME_MAX];
 
     link_init();
+    wifi_init();
     ask_for_settings();  // item 6: at start the ESP32 takes the settings from the STM32
     while (1) {
         if (!s_have_settings && xTaskGetTickCount() - s_last_ask >= pdMS_TO_TICKS(SETTINGS_RETRY_MS)) {
             ask_for_settings();
         }
-        if (s_settings.wifi_ssid[0] != '\0'
-            && xTaskGetTickCount() - s_last_report >= pdMS_TO_TICKS(STATUS_PERIOD_MS)) {
+        if (xTaskGetTickCount() - s_last_report >= pdMS_TO_TICKS(STATUS_PERIOD_MS)) {
+            s_last_report = xTaskGetTickCount();
             report_wifi();
         }
         if (link_receive(frame, SETTINGS_RETRY_MS) == 0) {
