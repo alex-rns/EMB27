@@ -11,6 +11,10 @@
 // or a frame got lost
 #define SETTINGS_RETRY_MS 1000
 
+// The Wi-Fi state goes to the STM32 again this often: after its own reset it has forgotten it and can't ask,
+// so its status line says "Init" for at most this long
+#define STATUS_PERIOD_MS 5000
+
 // Step 2.4, until the settings page of stage 3: an STM32 with no credentials saved gets these
 #define TEST_POLL_PERIOD_MS 2000
 #define TEST_WIFI_SSID "test-ssid"
@@ -19,7 +23,8 @@
 static const char *TAG = "logger";
 static proto_settings_t s_settings;  // from the STM32: the Wi-Fi credentials for stage 3
 static bool s_have_settings;
-static TickType_t s_last_ask;  // when the settings were last asked for
+static TickType_t s_last_ask;     // when the settings were last asked for
+static TickType_t s_last_report;  // when the Wi-Fi state last went to the STM32
 
 static void handle_telemetry(const uint8_t *data)
 {
@@ -41,6 +46,15 @@ static void save_test_settings(void)
     link_send(PROTO_MSG_SETTINGS_SAVE, &s, sizeof s);
 }
 
+// Item 9. Step 2.5, until stage 3 brings Wi-Fi: "failed", what joining "test-ssid" will give (no such network)
+static void report_wifi(void)
+{
+    const proto_status_t status = { .code = PROTO_CODE_WIFI_FAILED };
+    ESP_LOGI(TAG, "telling the STM32: Wi-Fi failed (test: no Wi-Fi code yet)");
+    link_send(PROTO_MSG_STATUS, &status, sizeof status);
+    s_last_report = xTaskGetTickCount();
+}
+
 static void handle_settings(const uint8_t *data)
 {
     memcpy(&s_settings, data, sizeof s_settings);
@@ -52,6 +66,8 @@ static void handle_settings(const uint8_t *data)
              s_settings.wifi_ssid, s_settings.wifi_ssid[0] == '\0' ? " (no credentials yet)" : "");
     if (s_settings.wifi_ssid[0] == '\0') {
         save_test_settings();
+    } else {
+        report_wifi();  // at once; then the loop repeats it every STATUS_PERIOD_MS
     }
 }
 
@@ -84,6 +100,10 @@ void app_main(void)
     while (1) {
         if (!s_have_settings && xTaskGetTickCount() - s_last_ask >= pdMS_TO_TICKS(SETTINGS_RETRY_MS)) {
             ask_for_settings();
+        }
+        if (s_settings.wifi_ssid[0] != '\0'
+            && xTaskGetTickCount() - s_last_report >= pdMS_TO_TICKS(STATUS_PERIOD_MS)) {
+            report_wifi();
         }
         if (link_receive(frame, SETTINGS_RETRY_MS) == 0) {
             continue;
